@@ -1,0 +1,84 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  essais:
+    name: Essais (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.navigateurs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: npm ci
+      - run: npm run verifier
+      - run: npm run essai:installateur
+      # Version fixe : une nouvelle version de Vibe ne casse pas la CI sans changement ici.
+      - name: Installer Vibe
+        run: |
+          python -m venv "$RUNNER_TEMP/vibe"
+          B="$RUNNER_TEMP/vibe/bin"; E=""
+          if [ "$RUNNER_OS" = Windows ]; then B="$(cygpath -m "$RUNNER_TEMP")/vibe/Scripts"; E=".exe"; fi
+          "$B/python$E" -m pip install --quiet mistral-vibe==3.2.9
+          echo "VIBE=$B/vibe$E" >> "$GITHUB_ENV"
+          echo "SERVEUR=$B/vibe-app-server$E" >> "$GITHUB_ENV"
+      - name: Installer Chromium
+        run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - name: Outils du navigateur
+        run: VIBE_EXE="$VIBE" npm run essai:outils
+      - name: Discussion depuis le panneau
+        if: ${{ !cancelled() }}
+        run: VIBE_EXE="$VIBE" npm run essai:discussion
+      - name: Vibe Desktop simulé
+        if: ${{ !cancelled() }}
+        run: VIBE_APP_SERVER="$SERVEUR" npm run essai:bureau
+      - name: Garder les captures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: captures-${{ matrix.os }}
+          path: sorties/
+          if-no-files-found: ignore
+  archive:
+    name: Archive à installer
+    needs: essais
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pilote-vibe
+          path: |
+            extension/
+            pont/
+            installer.js
+            installer.bat
+            desinstaller.bat
+            README.md

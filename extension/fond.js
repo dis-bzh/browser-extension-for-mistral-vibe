@@ -1,0 +1,157 @@
+// Chef d'orchestre : relie le programme local, les outils et le panneau.
+import * as A from "./autorisations.js";
+import * as O from "./onglets.js";
+import { outils, resumer, page, calme } from "./outils.js";
+
+const RELAIS = "pilote_vibe";
+let port = null, relais = { ok: false, message: "Connexion au relais…", vibe: false }, clients = 0;
+let journal = [], chat = { session: null, occupe: false };
+const panneaux = new Set();
+
+// ---------- Panneau ----------
+const instantane = async () => ({ t: "etat", relais, clients, arrete: O.gel.arrete, chat, journal, demandes: A.enAttente(), sites: A.listeSites(), onglets: (await Promise.all([...O.etats.keys()].map((id) => chrome.tabs.get(id).catch(() => null)))).filter(Boolean).map((t) => ({ id: t.id, titre: t.title, url: t.url })) });
+let prevu = false;
+function actualiser() {
+  if (prevu) return; prevu = true;
+  setTimeout(async () => {
+    prevu = false;
+    const e = await instantane();
+    for (const p of panneaux) p.postMessage(e);
+    chrome.action.setBadgeText({ text: e.demandes.length ? "!" : "" }); chrome.action.setBadgeBackgroundColor({ color: "#b3541e" });
+  }, 40);
+}
+async function panneauVisible() {
+  const l = [...panneaux].filter((p) => p.name === "panneau");
+  if (!l.length) return false;
+  const c = await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] }).catch(() => []);
+  const f = await chrome.windows.getLastFocused().catch(() => null);
+  return !c.length || !f || c.some((x) => x.windowId === f.id);
+}
+A.brancher(actualiser, panneauVisible);
+O.brancher(actualiser, arreter);
+function noter(genre, texte, etat) { const l = { id: crypto.randomUUID(), genre, texte, etat }; journal.push(l); if (journal.length > 200) journal.shift(); chrome.storage.session.set({ journal, chat }); actualiser(); return l; }
+const pret = Promise.all([A.pret, O.pret, chrome.storage.session.get(["journal", "chat", "arrete"]).then((s) => { journal = s.journal || []; chat = { session: s.chat?.session ?? null, occupe: false }; O.gel.arrete = !!s.arrete; })]);
+
+// ---------- Arrêt ----------
+let couper; let coupure = new Promise((_, ko) => { couper = ko; }); coupure.catch(() => {});
+function arreter() {
+  if (O.gel.arrete) return;
+  O.gel.arrete = true; chrome.storage.session.set({ arrete: true });
+  couper(new Error("L'utilisateur a arrêté Vibe. N'appelle plus d'outil et attends ses consignes."));
+  A.toutRefuser();
+  if (chat.occupe) envoyer({ t: "chatStop" });
+  for (const id of O.etats.keys()) { page(id, 0, { action: "temoin", on: false }).catch(() => {}); O.detacher(id); }
+  noter("info", "Vibe est arrêté.");
+}
+function reprendre() {
+  if (!O.gel.arrete) return;
+  O.gel.arrete = false; chrome.storage.session.set({ arrete: false });
+  coupure = new Promise((_, ko) => { couper = ko; }); coupure.catch(() => {});
+  actualiser();
+}
+
+// ---------- Exécution des outils ----------
+const minuteurs = new Map();
+function repos(id) {
+  const m = minuteurs.get(id) || {}; clearTimeout(m.temoin); clearTimeout(m.debogueur);
+  m.temoin = setTimeout(() => page(id, 0, { action: "temoin", on: false }).catch(() => {}), 12000);
+  m.debogueur = setTimeout(() => O.detacher(id), 120000);
+  minuteurs.set(id, m);
+}
+async function executer(nom, args) {
+  await pret;
+  if (O.gel.arrete) throw new Error("L'utilisateur a arrêté Vibe. Il doit appuyer sur Reprendre dans le panneau.");
+  if (!Object.hasOwn(outils, nom)) throw new Error(`Outil inconnu : ${nom}`);
+  const texte = resumer(nom, args), ligne = texte && noter("outil", texte, "cours"), id = args.tabId;
+  try {
+    const travail = (async () => {
+      const r = await outils[nom](args);
+      if (id && O.etats.has(id) && /^(computer|form_input|navigate|javascript_tool)$/.test(nom) && !/screenshot|zoom|wait/.test(args.action || "")) {
+        await O.stabiliser(id);
+        const h = O.etats.has(id) && O.hoteDe((await chrome.tabs.get(id)).url);
+        if (h && A.permis(h) && /click|key/.test(args.action || "")) await calme(id, 1500);
+      }
+      return r;
+    })();
+    let r = await Promise.race([travail, coupure]);
+    if (id && O.etats.has(id)) {
+      const e = O.etat(id), h = O.hoteDe((await chrome.tabs.get(id)).url);
+      if (h && A.permis(h) && !O.gel.arrete) page(id, 0, { action: "temoin", on: true }).catch(() => {});
+      repos(id);
+      if (e.dialogues.length) { const d = `\nBoîte de dialogue de la page : ${e.dialogues.splice(0).join(" ; ")}`; if (typeof r === "string") r += d; else if (r) r.texte += d; }
+    }
+    if (ligne) ligne.etat = "ok";
+    return r;
+  } catch (e) { if (ligne) { ligne.etat = "erreur"; ligne.detail = e.message; } throw e; }
+  finally { actualiser(); }
+}
+
+// ---------- Relais local ----------
+function envoyer(m) { try { port?.postMessage(m); } catch (e) { console.warn(e); } }
+function connecter() {
+  if (port) return;
+  const p = port = chrome.runtime.connectNative(RELAIS);
+  p.onMessage.addListener(recevoir);
+  p.onDisconnect.addListener(() => {
+    const m = chrome.runtime.lastError?.message || "";
+    if (port === p) port = null;
+    clients = 0; chat.occupe = false;
+    if (!relais.fixe) relais = { ok: false, vibe: false, message: /not found|forbidden/i.test(m) ? "Le relais n'est pas installé. Lance installer.bat, puis redémarre le navigateur." : `Relais déconnecté. ${m}` };
+    actualiser(); setTimeout(connecter, 5000);
+  });
+}
+async function recevoir(m) {
+  if (m.t === "bonjour") relais = { ok: true, vibe: m.vibe, message: "Relais connecté" };
+  else if (m.t === "indisponible") relais = { ok: false, vibe: false, fixe: true, message: m.message };
+  else if (m.t === "clients") clients = m.n;
+  else if (m.t === "appel") {
+    try { envoyer({ t: "reponse", client: m.client, id: m.id, resultat: await executer(m.outil, m.args || {}) }); }
+    catch (e) { envoyer({ t: "reponse", client: m.client, id: m.id, erreur: e.message }); }
+    return;
+  }
+  else if (m.t === "chatTexte") noter("vibe", m.texte);
+  else if (m.t === "chatFin") { chat.occupe = false; if (m.erreur && !O.gel.arrete) noter("erreur", m.erreur); }
+  actualiser();
+}
+chrome.alarms.create("relais", { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener(() => connecter());
+chrome.runtime.onStartup.addListener(() => connecter());
+chrome.runtime.onInstalled.addListener(() => connecter());
+connecter();
+
+// ---------- Messages du panneau ----------
+const commandes = {
+  repondre: ({ id, reponse }) => A.repondre(id, reponse),
+  arreter, reprendre,
+  regler: ({ hote, niveau }) => A.regler(hote, niveau || null),
+  async partager() {
+    const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true, windowType: "normal" });
+    if (t && O.hoteDe(t.url)) { if (!O.etats.has(t.id)) { await O.ajouter(t.id); O.etat(t.id).partage = true; } return t; }
+    return null;
+  },
+  retirer: ({ id }) => O.retirer(id),
+  nouveau() { journal = []; chat = { session: null, occupe: false }; envoyer({ t: "chatStop" }); chrome.storage.session.set({ journal, chat }); actualiser(); },
+  async discuter({ texte }) {
+    if (chat.occupe || !relais.vibe) return;
+    reprendre();
+    chat.occupe = true;
+    const t = await commandes.partager(), suite = !!chat.session;
+    chat.session ||= crypto.randomUUID();
+    noter("moi", texte);
+    // Le titre de l'onglet vient du site : on ne le glisse pas dans la consigne.
+    const contexte = `[L'utilisateur écrit depuis le panneau du navigateur. Utilise les outils navigateur_* pour agir dans ses onglets.${t ? ` L'onglet qu'il regarde a pour tabId ${t.id}.` : " Aucun site n'est ouvert devant lui."} Réponds brièvement, dans sa langue.]\n\n`;
+    envoyer({ t: "chat", texte: contexte + texte, session: chat.session, suite });
+  },
+};
+chrome.runtime.onConnect.addListener((p) => {
+  // Seules les pages de l'extension peuvent commander, jamais un site.
+  if (!p.sender?.url?.startsWith(chrome.runtime.getURL(""))) return p.disconnect();
+  panneaux.add(p); connecter();
+  p.onDisconnect.addListener(() => panneaux.delete(p));
+  p.onMessage.addListener(async (m) => { await pret; if (Object.hasOwn(commandes, m.c)) commandes[m.c](m); });
+  pret.then(instantane).then((e) => p.postMessage(e));
+});
+chrome.runtime.onMessage.addListener((m, s) => { if (m?.arret && s.tab && O.etats.has(s.tab.id)) arreter(); });
+
+if (chrome.sidePanel) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+else chrome.action.onClicked.addListener(() => chrome.windows.create({ type: "popup", url: "panneau.html", width: 420, height: 720 }));

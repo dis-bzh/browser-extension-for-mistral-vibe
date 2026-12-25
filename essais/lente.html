@@ -1,0 +1,9 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Application lente</title>
+<button id="filtre"><i class="fa fa-filter"></i></button>
+<div role="dialog" aria-label="Nouveautés" hidden style="position:fixed;inset:0;background:#0008"><button aria-label="Fermer" onclick="this.parentNode.hidden=true">x</button></div>
+<main></main>
+<script>
+// Comme une application web : le contenu arrive après le chargement, et l'adresse est réécrite sans cesse.
+setTimeout(() => { document.querySelector("main").innerHTML = "<p>Contenu arrivé</p>"; }, 1200);
+setInterval(() => history.replaceState(null, "", location.href), 100);
+</script>
