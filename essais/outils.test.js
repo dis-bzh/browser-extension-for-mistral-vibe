@@ -47,6 +47,16 @@ const test = async (nom, f) => { try { await Promise.race([f(), pause(30000).the
     await b.ctx.pages().find((p) => p.url() === L).evaluate(() => { document.querySelector("[role=dialog]").hidden = false; });
     const c = await m.o("computer", { tabId: t, action: "left_click", ref: /\[(ref_\w+)\]/.exec(f.t)[1] }); assert(c.ko && /Nouveautés/.test(c.t), c.t); await m.o("tabs_close", { tabId: t });
   });
+  await test("fenêtre sans rôle lue en premier, corbeille et Programmer protégés", async () => {
+    const L = "http://127.0.0.1:8971/lente.html", t = +/"tabId":(\d+)/.exec((await m.o("tabs_create", { url: L })).t)[1], pg = b.ctx.pages().find((p) => p.url() === L);
+    await pg.evaluate(() => { document.querySelector("#voile").hidden = false; });
+    const r = (await m.o("get_page_text", { tabId: t })).t; assert(/Fenêtre ouverte[^]*Le 1er janvier à 19:00[^]*--- Page ---[^]*Contenu arrivé/.test(r), r);
+    for (const [q, re] of [["trash", /icône : trash/], ["programmer", /bouton "Programmer"/]]) {
+      const l = (await m.o("find", { tabId: t, query: q })).t.split("\n").find((x) => re.test(x)); assert(l, q);
+      const c = await m.o("computer", { tabId: t, action: "left_click", ref: /\[(ref_\w+)\]/.exec(l)[1] }); assert(c.ko, c.t);
+    }
+    assert.equal(await pg.locator("[data-clic]").count(), 0); await m.o("tabs_close", { tabId: t });
+  });
   await test("onglet encore confié après fermeture du groupe", async () => {
     for (const x of JSON.parse((await m.o("tabs_context")).t)) await m.o("tabs_close", { tabId: x.tabId }); await pause(400);
     const r = await m.o("tabs_create", { url: U }); id = +/"tabId":(\d+)/.exec(r.t)[1]; P = b.ctx.pages().find((p) => p.url() === U); await pause(600);

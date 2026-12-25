@@ -2,8 +2,9 @@
 <button id="filtre"><i class="fa fa-filter"></i></button>
 <div role="dialog" aria-label="Nouveautés" hidden style="position:fixed;inset:0;background:#0008"><button aria-label="Fermer" onclick="this.parentNode.hidden=true">x</button></div>
 <main></main>
+<div id="voile" hidden style="position:fixed;inset:0;background:#0008"><div style="position:fixed;inset:20%;background:#fff"><h1>Modifier la publication</h1><p>Le 1er janvier à 19:00</p><button id="poubelle" onclick="this.dataset.clic=1"><i class="fa fa-trash"></i></button><button id="programmer" onclick="this.dataset.clic=1">Programmer</button></div></div>
 <script>
 // Comme une application web : le contenu arrive après le chargement, et l'adresse est réécrite sans cesse.
-setTimeout(() => { document.querySelector("main").innerHTML = "<p>Contenu arrivé</p>"; }, 1200);
+setTimeout(() => { document.querySelector("main").innerHTML = "<p>Contenu arrivé</p>" + "<p>Ligne de la liste, assez longue pour compter comme contenu.</p>".repeat(6); }, 1200);
 setInterval(() => history.replaceState(null, "", location.href), 100);
 </script>

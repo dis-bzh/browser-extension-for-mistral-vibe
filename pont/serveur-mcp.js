@@ -21,7 +21,7 @@ const OUTILS = [
   }, ["tabId", "action"]),
   outil("read_page", "Lit la structure d'une page web : textes, liens, boutons et champs avec leur référence.", { tabId: tab, filter: t("interactive pour les seuls éléments d'action", ["interactive", "all"]), depth: n("Profondeur maximale"), ref_id: t("Ne lire que cet élément"), max_chars: n("Taille maximale, 50000 par défaut") }, ["tabId"]),
   outil("find", "Cherche des éléments dans la page par mots-clés (texte visible, rôle, libellé). Rend 20 références au plus.", { tabId: tab, query: t("Mots-clés, ex. bouton connexion") }, ["tabId", "query"]),
-  outil("get_page_text", "Rend le texte d'une page web, surtout l'article principal.", { tabId: tab, max_chars: n("Taille maximale") }, ["tabId"]),
+  outil("get_page_text", "Rend le texte d'une page web, surtout l'article principal, précédé de la fenêtre ouverte par-dessus s'il y en a une.", { tabId: tab, max_chars: n("Taille maximale") }, ["tabId"]),
   outil("form_input", "Règle la valeur d'un champ de formulaire : texte, date, liste, case à cocher.", { tabId: tab, ref, value: { type: ["string", "number", "boolean"], description: "Valeur ; texte de l'option pour une liste, true ou false pour une case" } }, ["tabId", "ref", "value"]),
   outil("upload_file", "Donne un fichier de l'ordinateur à un champ d'envoi ou une zone de dépôt. L'utilisateur doit confirmer.", { tabId: tab, ref, path: t("Chemin absolu du fichier, 20 Mo au plus") }, ["tabId", "ref", "path"]),
   outil("javascript_tool", "Exécute du JavaScript dans la page et rend la valeur de la dernière expression. L'utilisateur doit confirmer chaque appel : à réserver aux cas où les autres outils ne suffisent pas.", { tabId: tab, text: t("Code") }, ["tabId", "text"]),
@@ -59,7 +59,7 @@ async function deposer({ tabId, ref, path: p }) {
   return `Fichier « ${path.basename(chemin)} » déposé.`;
 }
 lignes(process.stdin, async ({ id, method, params }) => {
-  if (method === "initialize") return envoyer({ id, result: { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "pilote-vibe", version: "0.2.0" }, instructions: CONSIGNES } });
+  if (method === "initialize") return envoyer({ id, result: { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "pilote-vibe", version: "0.2.1" }, instructions: CONSIGNES } });
   if (method === "tools/list") return envoyer({ id, result: { tools: OUTILS } });
   if (method === "ping") return envoyer({ id, result: {} });
   if (method === "tools/call") {

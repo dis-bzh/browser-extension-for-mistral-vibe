@@ -122,7 +122,7 @@
   const actif = () => { let a = document.activeElement; while (a && ombre(a) && ombre(a).activeElement) a = ombre(a).activeElement; return a; };
   const cible = (m) => m.ref ? deRef(m.ref) : m.x !== undefined ? sous(m.x, m.y) : actif() || document.body;
 
-  const SENSIBLE = /\b(achet\w*|command(er|e)|pay(er|ez|ment)?|paie\w*|regler|valider (la|ma|votre) commande|confirm\w*|envoy\w*|publi\w*|poster|partager|supprim\w*|effac\w*|resili\w*|virement|transferer|s'abonner|souscri\w*|accepter|signer|donner|reserver|buy|purchase|checkout|place (your )?order|order now|send|submit|publish|post|tweet|reply|repondre|share|delete|remove|erase|transfer|subscribe|unsubscribe|accept|agree|sign up|book now|donate|install\w*|authorize|autoriser|allow|grant)\b/;
+  const SENSIBLE = /\b(achet\w*|programmer|planifier|schedule|command(er|e)|pay(er|ez|ment)?|paie\w*|regler|valider (la|ma|votre) commande|confirm\w*|envoy\w*|publi\w*|poster|partager|supprim\w*|effac\w*|resili\w*|virement|transferer|s'abonner|souscri\w*|accepter|signer|donner|reserver|buy|purchase|checkout|place (your )?order|order now|send|submit|publish|post|tweet|reply|repondre|share|delete|remove|erase|transfer|subscribe|unsubscribe|accept|agree|sign up|book now|donate|install\w*|authorize|autoriser|allow|grant)\b/;
   const bouton = (el) => el.closest("button,a[href],input,[role=button],[role=menuitem],[role=link],summary,label") || el;
   // Dit au reste de l'extension si l'action mérite une confirmation.
   function examiner(m) {
@@ -132,7 +132,9 @@
     const form = b.form || b.closest("form");
     const envoi = b.localName !== "a" && /^(submit|image)$/.test(b.type || "") && form;
     if (m.pour === "clic") {
-      if (SENSIBLE.test(plat(etiquette))) risque = `cliquer sur « ${etiquette} »`;
+      const ic = nom(b) ? "" : icone(b);
+      if (/trash|delete|remove|corbeille|send|paper-?plane|publish|share/i.test(ic)) risque = `cliquer sur le bouton à l'icône « ${ic} »`;
+      else if (SENSIBLE.test(plat(etiquette))) risque = `cliquer sur « ${etiquette} »`;
       else if (envoi && form.method === "post") risque = `envoyer un formulaire avec « ${etiquette} »`;
     } else if (m.pour === "entree") {
       const f = el.form || (el.closest && el.closest("form"));
@@ -142,6 +144,17 @@
       else if (f && (f.method === "post" || (env && SENSIBLE.test(plat(nom(env)))))) risque = `envoyer le formulaire${env ? ` « ${nom(env)} »` : ""}`;
     }
     return { hote: location.host, etiquette, risque, saisie: !!editable(el), secret: secret(el), bancaire: bancaire(el), role: role(b) || b.localName };
+  }
+
+  // Fenêtres affichées par-dessus la page, déclarées comme telles ou reconnues à leur position fixe au centre de l'écran.
+  function fenetres() {
+    const grande = (el) => { const r = el.getBoundingClientRect(); return visible(el) && r.width * r.height > innerWidth * innerHeight * 0.08 && el.innerText.trim(); };
+    let l = [...document.querySelectorAll("dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]")].filter((el) => el !== hote && grande(el));
+    if (!l.length) for (let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2), f = null; ; e = e.parentElement) {
+      if (!e || e === document.body || e === document.documentElement) { if (f && grande(f)) l = [f]; break; }
+      if (getComputedStyle(e).position === "fixed") f = e;
+    }
+    return l.filter((x) => !l.some((y) => y !== x && y.contains(x)));
   }
 
   // ---------- Agir ----------
@@ -257,7 +270,13 @@
       while (Date.now() < fin && (Date.now() - dernier < 400 || maigre())) await new Promise((r) => setTimeout(r, 100));
       o.disconnect(); return true;
     },
-    texte: (m) => { const c = [...document.querySelectorAll("article,main,[role=main]")].sort((a, b) => b.innerText.length - a.innerText.length)[0], max = m.max || 50000; const t = c && c.innerText.length > 200 ? c.innerText : document.body.innerText; return t.slice(0, max) + (t.length > max ? "\n… coupé" : ""); },
+    texte: (m) => {
+      const c = [...document.querySelectorAll("article,main,[role=main]")].sort((a, b) => b.innerText.length - a.innerText.length)[0], max = m.max || 50000;
+      const f = fenetres(), corps = c && c.innerText.length > 200 ? c : document.body;
+      // Une fenêtre ouverte passe avant le reste : c'est elle que l'utilisateur regarde.
+      const t = f.filter((x) => !x.contains(corps)).map((x) => `--- Fenêtre ouverte par-dessus la page ---\n${x.innerText.trim()}\n--- Page ---\n`).join("") + corps.innerText;
+      return t.slice(0, max) + (t.length > max ? "\n… coupé" : "");
+    },
     sous: (m) => { const el = sous(m.x, m.y); return /^i?frame$/.test(el.localName) ? { cadre: ref(el) } : { liste: el.localName === "select" }; },
     attendre: (m) => { attendus = new Set(m.jetons); jetons = new Map(); return true; },
     annoncer: (m) => { parent.postMessage({ piloteVibe: m.jeton }, "*"); return true; },
