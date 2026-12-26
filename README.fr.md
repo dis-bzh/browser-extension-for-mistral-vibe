@@ -6,6 +6,8 @@
 
 Une extension pour Brave, Chrome et Chromium qui laisse [Mistral Vibe](https://github.com/mistralai/mistral-vibe) lire et piloter les onglets que tu lui confies, à la manière de Claude in Chrome. Tu écris ta demande dans Vibe Desktop, et Vibe ouvre des pages, lit, clique et remplit des formulaires dans ton propre navigateur. Elle est générique : rien n'est réglé pour un site en particulier.
 
+**Liaison locale, modèle distant.** Le serveur MCP et sa liaison avec l'extension tournent sur ton ordinateur. Ce projet n'a pas de serveur à lui, ne demande pas de compte en plus et ne mesure pas l'usage, et tes sessions connectées restent dans ton navigateur. Tout n'est pas local pour autant : ce que Vibe lit (texte des pages, captures d'écran) est envoyé au fournisseur d'IA réglé dans Vibe, Mistral AI par défaut, car c'est là que tourne le modèle. Détails dans [Confidentialité](PRIVACY.fr.md).
+
 **État : prototype.** Elle a servi sur un seul PC Windows avec Vibe Desktop. Les essais automatiques n'ont tourné pour l'instant que sous Linux, avec un modèle simulé. Lis [Sécurité](SECURITY.fr.md) et [Confidentialité](PRIVACY.fr.md) avant de t'en servir.
 
 ## Installer sous Windows

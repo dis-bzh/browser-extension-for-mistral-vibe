@@ -6,6 +6,8 @@
 
 An extension for Brave, Chrome and Chromium that lets [Mistral Vibe](https://github.com/mistralai/mistral-vibe) read and control the browser tabs you share with it, in the way Claude in Chrome does. You write your request in Vibe Desktop, and Vibe opens pages, reads, clicks and fills in forms in your own browser. It is generic: nothing is tuned for a particular website.
 
+**Local bridge, remote model.** The MCP server and its link with the extension run on your own computer. This project has no server of its own, no extra account and no analytics, and your signed-in sessions stay in your browser. It is not fully local, though: what Vibe reads (page text, screenshots) is sent to the AI provider set in Vibe, Mistral AI by default, because that is where the model runs. Details in [Privacy](PRIVACY.md).
+
 **Status: early prototype.** It has been used on one Windows PC with Vibe Desktop. The automated tests have so far only run on Linux with a simulated model. Read [Security](SECURITY.md) and [Privacy](PRIVACY.md) before you use it.
 
 ## Install on Windows
