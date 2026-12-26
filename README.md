@@ -51,3 +51,13 @@ VIBE_APP_SERVER=/chemin/vibe-app-server npm run essai:bureau
 ```
 
 GitHub Actions lance ces essais sous Linux et sous Windows à chaque envoi, puis prépare `pilote-vibe.zip`.
+
+### Sécurité de la CI
+
+[Plumber](https://github.com/getplumber/plumber) contrôle les workflows à chaque envoi et bloque l'archive au moindre défaut. Ses réglages sont dans `.plumber.yaml`. Pour le lancer sur ton ordinateur, sans GitHub Actions :
+
+```
+PLUMBER_DISABLE_GITHUB_API=1 plumber analyze
+```
+
+Sans l'API de GitHub, les contrôles qui en ont besoin (failles connues, actions archivées) sont sautés. Avec `gh auth login` et sans cette variable, ils sont faits aussi.
