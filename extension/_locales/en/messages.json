@@ -1,0 +1,11 @@
+{
+  "nom": {
+    "message": "Unofficial browser extension for Mistral Vibe"
+  },
+  "description": {
+    "message": "Unofficial. Lets Mistral Vibe read and control the tabs you share with it. Not affiliated with Mistral AI."
+  },
+  "action": {
+    "message": "Open the Vibe panel"
+  }
+}

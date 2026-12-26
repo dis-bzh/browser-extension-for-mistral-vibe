@@ -3,6 +3,7 @@
 (() => {
   if (globalThis.__piloteVibe) return;
   globalThis.__piloteVibe = true;
+  const FR = chrome.i18n.getUILanguage().startsWith("fr"), L = (en, fr) => FR ? fr : en; // comme langue.js, qu'un script injecté ne peut pas importer
 
   // ---------- Références ----------
   // Le préfixe change à chaque document : une référence d'une ancienne page ne peut pas viser un autre élément.
@@ -10,21 +11,21 @@
   const parRef = new Map(), refDe = new WeakMap();
   let n = 0;
   const ref = (el) => { let r = refDe.get(el); if (!r) { r = `ref_${prefixe}${++n}`; refDe.set(el, r); parRef.set(r, new WeakRef(el)); } return r; };
-  const deRef = (r) => { const w = parRef.get(r), el = w && w.deref(); if (!el || !el.isConnected) throw new Error(`La référence ${r} n'existe plus. Relis la page.`); return el; };
+  const deRef = (r) => { const w = parRef.get(r), el = w && w.deref(); if (!el || !el.isConnected) throw new Error(L(`Reference ${r} no longer exists. Read the page again.`, `La référence ${r} n'existe plus. Relis la page.`)); return el; };
 
   // ---------- Description des éléments ----------
   const ombre = (el) => { try { return chrome.dom.openOrClosedShadowRoot(el); } catch { return el.shadowRoot; } };
   const enfants = (el) => { const s = ombre(el); if (s) return [...s.children]; if (el.localName === "slot") { const a = el.assignedElements(); if (a.length) return a; } return [...el.children]; };
   const propre = (s) => (s || "").replace(/\s+/g, " ").trim();
   const visible = (el) => { const r = el.getBoundingClientRect(); if (!r.width && !r.height && el.localName !== "slot") return getComputedStyle(el).display === "contents"; const c = getComputedStyle(el); return c.visibility !== "hidden" && c.display !== "none"; };
-  const ROLES = { a: "lien", button: "bouton", select: "liste", textarea: "zone de texte", nav: "navigation", main: "contenu principal", header: "en-tête", footer: "pied", form: "formulaire", img: "image", ul: "liste à puces", ol: "liste numérotée", li: "élément", table: "tableau", tr: "ligne", td: "cellule", th: "cellule d'en-tête", dialog: "dialogue", iframe: "cadre", summary: "bouton", article: "article", section: "section", label: "étiquette", p: "paragraphe", video: "vidéo" };
+  const ROLES = { a: "link", button: "button", select: "select", textarea: "text area", nav: "navigation", main: "main", header: "header", footer: "footer", form: "form", img: "image", ul: "bullet list", ol: "numbered list", li: "item", table: "table", tr: "row", td: "cell", th: "header cell", dialog: "dialog", iframe: "frame", summary: "button", article: "article", section: "section", label: "label", p: "paragraph", video: "video" };
   const role = (el) => {
     const r = el.getAttribute("role"); if (r) return r;
     const t = el.localName;
-    if (t === "input") return `champ ${el.type}`;
-    if (/^h[1-6]$/.test(t)) return `titre ${t[1]}`;
+    if (t === "input") return `${el.type} field`;
+    if (/^h[1-6]$/.test(t)) return `heading ${t[1]}`;
     if (t === "a" && !el.hasAttribute("href")) return "";
-    if (el.isContentEditable && !(el.parentElement && el.parentElement.isContentEditable)) return "zone éditable";
+    if (el.isContentEditable && !(el.parentElement && el.parentElement.isContentEditable)) return "editable area";
     return ROLES[t] || "";
   };
   const INTERACTIF = "a[href],button,input:not([type=hidden]),select,textarea,summary,label[for],[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=combobox],[role=textbox],[role=searchbox],[role=slider],[role=treeitem],[onclick],[tabindex]:not([tabindex='-1'])";
@@ -51,14 +52,14 @@
   }
   function details(el) {
     const d = [];
-    if (interactif(el) && !nom(el)) { const i = icone(el); if (i) d.push(`(icône : ${i})`); }
-    if (secret(el)) d.push(el.value ? "(rempli, masqué)" : "(vide)");
-    else if (bancaire(el)) d.push(el.value ? "(donnée bancaire masquée)" : "(vide)");
+    if (interactif(el) && !nom(el)) { const i = icone(el); if (i) d.push(`(icon: ${i})`); }
+    if (secret(el)) d.push(el.value ? "(filled, hidden)" : "(empty)");
+    else if (bancaire(el)) d.push(el.value ? "(payment data, hidden)" : "(empty)");
     else if (el.localName === "select") d.push(`= "${propre(el.selectedOptions[0] && el.selectedOptions[0].text)}" options: ${[...el.options].slice(0, 30).map((o) => propre(o.text)).join(" | ")}`);
-    else if (el.type === "checkbox" || el.type === "radio") d.push(el.checked ? "(coché)" : "(non coché)");
+    else if (el.type === "checkbox" || el.type === "radio") d.push(el.checked ? "(checked)" : "(unchecked)");
     else if (/^(input|textarea)$/.test(el.localName) && el.value && !/^(submit|button)$/.test(el.type)) d.push(`= "${el.value.slice(0, 200)}"`);
     if (el.localName === "a" && el.href) d.push(`-> ${el.href.slice(0, 200)}`);
-    if (el.disabled || el.getAttribute("aria-disabled") === "true") d.push("(désactivé)");
+    if (el.disabled || el.getAttribute("aria-disabled") === "true") d.push("(disabled)");
     for (const a of ["aria-expanded", "aria-checked", "aria-selected"]) if (el.hasAttribute(a)) d.push(`${a.slice(5)}=${el.getAttribute(a)}`);
     return d.join(" ");
   }
@@ -73,16 +74,16 @@
       const inter = interactif(el), r = role(el);
       const texte = propre([...el.childNodes].filter((x) => x.nodeType === 3).map((x) => x.data).join(" "));
       let suite = niv;
-      if (el.localName === "iframe") { ajoute(niv, `cadre "${nom(el)}" [${ref(el)}] ${el.src || ""}`); return; }
-      if (inter) { ajoute(niv, `${r || "élément cliquable"} "${nom(el)}" [${ref(el)}] ${details(el)}`.trimEnd()); suite++; }
+      if (el.localName === "iframe") { ajoute(niv, `frame "${nom(el)}" [${ref(el)}] ${el.src || ""}`); return; }
+      if (inter) { ajoute(niv, `${r || "clickable element"} "${nom(el)}" [${ref(el)}] ${details(el)}`.trimEnd()); suite++; }
       else if (filtre !== "interactive") {
-        if (r || texte) { ajoute(niv, `${r || "texte"}${texte ? ` "${texte.slice(0, 1000)}"` : /titre|image|dialog/.test(r) ? ` "${nom(el)}"` : ""}${r ? ` [${ref(el)}]` : ""}`); suite++; }
+        if (r || texte) { ajoute(niv, `${r || "text"}${texte ? ` "${texte.slice(0, 1000)}"` : /heading|image|dialog/.test(r) ? ` "${nom(el)}"` : ""}${r ? ` [${ref(el)}]` : ""}`); suite++; }
       }
       if (/^(select|textarea)$/.test(el.localName)) return;
       for (const e of enfants(el)) visite(e, suite, prof + 1);
     };
     visite(racine ? deRef(racine) : document.body || document.documentElement, 0, 0);
-    if (coupe) lignes.push(`… coupé à ${max} caractères. Utilise ref_id, depth ou filter pour cibler une partie de la page.`);
+    if (coupe) lignes.push(`… cut at ${max} characters. Use ref_id, depth or filter to target part of the page.`);
     return lignes.join("\n");
   }
 
@@ -106,7 +107,7 @@
         if (principal.includes(m)) s += 3; else if (autre.includes(m)) s += 2;
         else if (equiv.some((e) => e.length > 2 && principal.includes(e))) s += 2; else if (equiv.some((e) => e.length > 2 && autre.includes(e))) s += 1.5;
       }
-      if (s) res.push({ s: s + (inter ? 1 : 0) - principal.length / 400, l: `${role(el) || "texte"} "${nom(el)}" [${ref(el)}] ${details(el)}`.trimEnd() });
+      if (s) res.push({ s: s + (inter ? 1 : 0) - principal.length / 400, l: `${role(el) || "text"} "${nom(el)}" [${ref(el)}] ${details(el)}`.trimEnd() });
     }
     res.sort((a, b) => b.s - a.s);
     return res.slice(0, 20);
@@ -116,7 +117,7 @@
   function sous(x, y) {
     let r = document, el = null;
     for (;;) { const e = r.elementFromPoint(x, y); if (!e || e === el) break; el = e; const s = ombre(e); if (!s) break; r = s; }
-    if (!el) throw new Error(`Rien à la position (${Math.round(x)}, ${Math.round(y)}).`);
+    if (!el) throw new Error(L(`Nothing at position (${Math.round(x)}, ${Math.round(y)}).`, `Rien à la position (${Math.round(x)}, ${Math.round(y)}).`));
     return el;
   }
   const actif = () => { let a = document.activeElement; while (a && ombre(a) && ombre(a).activeElement) a = ombre(a).activeElement; return a; };
@@ -133,15 +134,15 @@
     const envoi = b.localName !== "a" && /^(submit|image)$/.test(b.type || "") && form;
     if (m.pour === "clic") {
       const ic = nom(b) ? "" : icone(b);
-      if (/trash|delete|remove|corbeille|send|paper-?plane|publish|share/i.test(ic)) risque = `cliquer sur le bouton à l'icône « ${ic} »`;
-      else if (SENSIBLE.test(plat(etiquette))) risque = `cliquer sur « ${etiquette} »`;
-      else if (envoi && form.method === "post") risque = `envoyer un formulaire avec « ${etiquette} »`;
+      if (/trash|delete|remove|corbeille|send|paper-?plane|publish|share/i.test(ic)) risque = L(`click the button with the "${ic}" icon`, `cliquer sur le bouton à l'icône « ${ic} »`);
+      else if (SENSIBLE.test(plat(etiquette))) risque = L(`click "${etiquette}"`, `cliquer sur « ${etiquette} »`);
+      else if (envoi && form.method === "post") risque = L(`submit a form with "${etiquette}"`, `envoyer un formulaire avec « ${etiquette} »`);
     } else if (m.pour === "entree") {
       const f = el.form || (el.closest && el.closest("form"));
       const env = f && [...f.elements].find((x) => /^(submit|image)$/.test(x.type));
-      if (el.localName === "textarea" || el.isContentEditable) risque = "appuyer sur Entrée dans une zone de rédaction, ce qui peut envoyer le message";
-      else if (/^(button|a|summary)$/.test(el.localName) || el.getAttribute("role") === "button") { if (SENSIBLE.test(plat(etiquette))) risque = `activer « ${etiquette} »`; }
-      else if (f && (f.method === "post" || (env && SENSIBLE.test(plat(nom(env)))))) risque = `envoyer le formulaire${env ? ` « ${nom(env)} »` : ""}`;
+      if (el.localName === "textarea" || el.isContentEditable) risque = L("press Enter in a message box, which may send the message", "appuyer sur Entrée dans une zone de rédaction, ce qui peut envoyer le message");
+      else if (/^(button|a|summary)$/.test(el.localName) || el.getAttribute("role") === "button") { if (SENSIBLE.test(plat(etiquette))) risque = L(`activate "${etiquette}"`, `activer « ${etiquette} »`); }
+      else if (f && (f.method === "post" || (env && SENSIBLE.test(plat(nom(env)))))) risque = L(`submit the form${env ? ` "${nom(env)}"` : ""}`, `envoyer le formulaire${env ? ` « ${nom(env)} »` : ""}`);
     }
     return { hote: location.host, etiquette, risque, saisie: !!editable(el), secret: secret(el), bancaire: bancaire(el), role: role(b) || b.localName };
   }
@@ -168,7 +169,8 @@
     const p = centre(el), dessus = document.elementFromPoint(p.x, p.y);
     if (m.strict && dessus && dessus !== hote && !el.contains(sous(p.x, p.y)) && !dessus.contains(el)) {
       const d = dessus.closest("dialog,[role=dialog],[aria-modal=true]"), x = d || dessus;
-      throw new Error(`« ${nom(el) || icone(el) || role(el)} » est recouvert par ${d ? "une fenêtre" : "un autre élément"} (${role(x) || x.localName} « ${nom(x).slice(0, 60)} » [${ref(x)}]). Ferme-la d'abord, par exemple avec la touche Escape, ou fais une capture.`);
+      const vise = nom(el) || icone(el) || role(el), devant = `${role(x) || x.localName} "${nom(x).slice(0, 60)}" [${ref(x)}]`;
+      throw new Error(L(`"${vise}" is covered by ${d ? "a dialog" : "another element"} (${devant}). Close it first, for example with the Escape key, or take a screenshot.`, `« ${vise} » est recouvert par ${d ? "une fenêtre" : "un autre élément"} (${devant}). Ferme-la d'abord, par exemple avec la touche Escape, ou fais une capture.`));
     }
     return p;
   }
@@ -176,8 +178,8 @@
     const el = m.ref ? deRef(m.ref) : actif();
     if (m.ref) el.focus();
     if (el && el.localName === "iframe") return { cadre: true };
-    if (!editable(el)) throw new Error("Aucun champ de saisie n'est actif. Clique d'abord dans un champ.");
-    if (secret(el)) throw new Error("Vibe ne saisit ni mot de passe ni code. Demande à l'utilisateur de le faire.");
+    if (!editable(el)) throw new Error(L("No input field is active. Click in a field first.", "Aucun champ de saisie n'est actif. Clique d'abord dans un champ."));
+    if (secret(el)) throw new Error(L("Vibe does not type passwords or codes. Ask the user to do it.", "Vibe ne saisit ni mot de passe ni code. Demande à l'utilisateur de le faire."));
     return { nom: nom(el) || role(el), multi: el.isContentEditable || el.localName === "textarea", hote: location.host, bancaire: bancaire(el) };
   }
   const editable = (el) => el && (el.isContentEditable || el.localName === "textarea" || (el.localName === "input" && !/^(checkbox|radio|button|submit|reset|file|range|color|image|hidden)$/.test(el.type))) && !el.readOnly && !el.disabled;
@@ -189,23 +191,23 @@
   }
   function remplir(m) {
     const el = deRef(m.ref); let v = m.valeur;
-    if (secret(el)) throw new Error("Vibe ne saisit pas de mot de passe ni de code. Demande à l'utilisateur de le faire.");
+    if (secret(el)) throw new Error(L("Vibe does not type passwords or codes. Ask the user to do it.", "Vibe ne saisit pas de mot de passe ni de code. Demande à l'utilisateur de le faire."));
     el.scrollIntoView({ block: "center", behavior: "instant" });
     if (el.type === "checkbox" || el.type === "radio" || /^(checkbox|switch|radio)$/.test(el.getAttribute("role"))) {
       const oui = v === true || /^(true|1|oui|on)$/i.test(v), est = el.checked ?? el.getAttribute("aria-checked") === "true";
       if (oui !== est) el.click();
-      return `« ${nom(el)} » ${oui ? "coché" : "décoché"}.`;
+      return `"${nom(el)}" ${oui ? "checked" : "unchecked"}.`;
     }
     if (el.localName === "select") {
       const q = plat(String(v)), op = [...el.options].find((o) => o.value === String(v) || plat(o.text) === q) || [...el.options].find((o) => plat(o.text).includes(q));
-      if (!op) throw new Error(`Option introuvable. Choix : ${[...el.options].map((o) => propre(o.text)).join(" | ")}`);
-      el.focus(); poser(el, op.value); return `« ${nom(el)} » réglé sur « ${propre(op.text)} ».`;
+      if (!op) throw new Error(L("Option not found. Choices: ", "Option introuvable. Choix : ") + [...el.options].map((o) => propre(o.text)).join(" | "));
+      el.focus(); poser(el, op.value); return `"${nom(el)}" set to "${propre(op.text)}".`;
     }
-    if (el.isContentEditable) { el.focus(); getSelection().selectAllChildren(el); document.execCommand("insertText", false, String(v)); return "Texte remplacé."; }
-    if (!/^(input|textarea)$/.test(el.localName)) throw new Error("Cet élément n'est pas un champ de formulaire.");
+    if (el.isContentEditable) { el.focus(); getSelection().selectAllChildren(el); document.execCommand("insertText", false, String(v)); return "Text replaced."; }
+    if (!/^(input|textarea)$/.test(el.localName)) throw new Error(L("This element is not a form field.", "Cet élément n'est pas un champ de formulaire."));
     el.focus(); poser(el, String(v));
-    if (el.value !== String(v)) return `Le champ a transformé la valeur en « ${el.value} ».`;
-    return `« ${nom(el)} » rempli.`;
+    if (el.value !== String(v)) return `The field changed the value to "${el.value}".`;
+    return `"${nom(el)}" filled.`;
   }
   const depots = new Map();
   function deposer(m) {
@@ -216,7 +218,7 @@
     const dt = new DataTransfer(); dt.items.add(new File(morceaux, m.nom, { type: m.type }));
     if (champ) { champ.files = dt.files; champ.dispatchEvent(new Event("input", { bubbles: true })); champ.dispatchEvent(new Event("change", { bubbles: true })); }
     else { const { x, y } = centre(el); for (const t of ["dragenter", "dragover", "drop"]) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, dataTransfer: dt })); }
-    return `Fichier « ${m.nom} » déposé.`;
+    return `File "${m.nom}" uploaded.`;
   }
 
 
@@ -249,7 +251,7 @@
       const s = document.createElement("style");
       s.textContent = ".b{position:fixed;inset:0;box-shadow:inset 0 0 0 3px #1f6f5c,inset 0 0 18px #1f6f5c88}.p{position:fixed;width:18px;height:18px;margin:-9px;border-radius:50%;background:#1f6f5c99;border:2px solid #fff;opacity:0;transition:left .15s,top .15s,opacity .3s}.s{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);pointer-events:auto;font:600 13px system-ui;background:#1f6f5c;color:#fff;border:0;border-radius:20px;padding:9px 18px;box-shadow:0 2px 12px #0005;cursor:pointer}.s:focus-visible{outline:3px solid #fff}";
       bord = document.createElement("div"); bord.className = "b"; point = document.createElement("div"); point.className = "p";
-      const b = document.createElement("button"); b.className = "s"; b.textContent = "Vibe agit ici. Arrêter";
+      const b = document.createElement("button"); b.className = "s"; b.textContent = L("Vibe is acting here. Stop", "Vibe agit ici. Arrêter");
       b.addEventListener("click", (e) => { if (e.isTrusted) chrome.runtime.sendMessage({ arret: true }); });
       r.append(s, bord, point, b);
     }
@@ -274,8 +276,8 @@
       const c = [...document.querySelectorAll("article,main,[role=main]")].sort((a, b) => b.innerText.length - a.innerText.length)[0], max = m.max || 50000;
       const f = fenetres(), corps = c && c.innerText.length > 200 ? c : document.body;
       // Une fenêtre ouverte passe avant le reste : c'est elle que l'utilisateur regarde.
-      const t = f.filter((x) => !x.contains(corps)).map((x) => `--- Fenêtre ouverte par-dessus la page ---\n${x.innerText.trim()}\n--- Page ---\n`).join("") + corps.innerText;
-      return t.slice(0, max) + (t.length > max ? "\n… coupé" : "");
+      const t = f.filter((x) => !x.contains(corps)).map((x) => `--- Dialog open over the page ---\n${x.innerText.trim()}\n--- Page ---\n`).join("") + corps.innerText;
+      return t.slice(0, max) + (t.length > max ? "\n… cut" : "");
     },
     sous: (m) => { const el = sous(m.x, m.y); return /^i?frame$/.test(el.localName) ? { cadre: ref(el) } : { liste: el.localName === "select" }; },
     attendre: (m) => { attendus = new Set(m.jetons); jetons = new Map(); return true; },
@@ -288,7 +290,7 @@
   chrome.runtime.onMessage.addListener((m, _, repondre) => {
     if (!m || !Object.hasOwn(actions, m.action)) return;
     (async () => {
-      if (m.hote !== undefined && m.hote !== location.host) throw new Error("La page a changé entre-temps. Relis-la.");
+      if (m.hote !== undefined && m.hote !== location.host) throw new Error(L("The page has changed in the meantime. Read it again.", "La page a changé entre-temps. Relis-la."));
       return actions[m.action](m);
     })().then((r) => repondre({ r }), (e) => repondre({ e: e.message }));
     return true;

@@ -5,6 +5,6 @@ github:
   controls:
     # GitHub ne propose pas la protection de branche sur un dépôt privé en offre gratuite.
     # Sans cette exception, Plumber ne peut pas conclure et la CI échoue toujours.
-    # À réactiver si le dépôt devient public ou si le compte passe à GitHub Pro.
+    # À réactiver dès que le dépôt est public ou si le compte passe à GitHub Pro.
     branchMustBeProtected:
       enabled: false

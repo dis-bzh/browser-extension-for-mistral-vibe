@@ -32,7 +32,7 @@ function ecouter() {
   serveur.listen(tube, () => versNavigateur({ t: "bonjour", vibe: !!config().vibe && fs.existsSync(config().vibe) }));
 }
 serveur.on("error", () => occupe());
-const occupe = () => { versNavigateur({ t: "indisponible", message: "Un autre navigateur ou profil utilise déjà Vibe. Ferme-le, puis recharge l'extension." }); };
+const occupe = () => { versNavigateur({ t: "indisponible" }); };
 const essai = net.connect(tube, () => { essai.destroy(); occupe(); });
 essai.on("error", ecouter);
 
@@ -52,7 +52,7 @@ function discuter({ texte, session, suite }) {
   });
   v.stderr.on("data", (d) => { err = (err + d).slice(-2000); });
   v.stdin.on("error", () => {}); v.stdin.end(texte);
-  const fin = (erreur) => { if (vibe === v) { vibe = null; versNavigateur({ t: "chatFin", erreur }); } };
-  v.on("error", (e) => fin(`Vibe n'a pas démarré : ${e.message}`));
-  v.on("close", (c) => fin(c ? `Vibe s'est arrêté avec une erreur. ${err.trim().split("\n").slice(-4).join("\n")}` : dit ? null : "Vibe n'a rien répondu."));
+  const fin = (erreur, detail) => { if (vibe === v) { vibe = null; versNavigateur({ t: "chatFin", erreur, detail }); } }; // l'extension traduit le code d'erreur
+  v.on("error", (e) => fin("demarrage", e.message));
+  v.on("close", (c) => c ? fin("arret", err.trim().split("\n").slice(-4).join("\n")) : fin(dit ? null : "vide"));
 }

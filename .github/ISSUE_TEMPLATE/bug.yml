@@ -1,0 +1,50 @@
+name: Bug / Problème
+description: Something does not work as expected / Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public: remove names, addresses, account content and keys from what you paste. English or French.
+        Ce formulaire est public : retire noms, adresses, contenu de comptes et clés de ce que tu colles. En français ou en anglais.
+  - type: textarea
+    id: probleme
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What you asked Vibe, what you expected, and what it did. / Ta demande à Vibe, ce que tu attendais et ce qu'il a fait.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Steps to reproduce / Étapes pour reproduire
+      description: If possible on a public page that needs no account. / Si possible sur une page publique, sans compte.
+    validations:
+      required: true
+  - type: textarea
+    id: messages
+    attributes:
+      label: Messages in the panel / Messages du panneau
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Extension version / Version de l'extension
+      description: Shown in brave://extensions or chrome://extensions.
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: systeme
+    attributes:
+      label: Browser and system / Navigateur et système
+      placeholder: Brave 1.x, Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: depuis
+    attributes:
+      label: Where do you use Vibe? / Depuis où utilises-tu Vibe ?
+      options: [Vibe Desktop, Extension panel / Panneau, Terminal]
+    validations:
+      required: true

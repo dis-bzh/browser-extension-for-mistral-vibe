@@ -1,9 +1,9 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><title>Vibe</title><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Vibe</title><link rel="stylesheet" href="style.css">
 <body class="panneau">
-<header><span id="statut" role="status">Connexion…</span><button id="nouveau">Nouveau</button><button id="arret" class="stop" hidden>Arrêter</button><button id="reprise" class="fort" hidden>Reprendre</button></header>
+<header><span id="statut" role="status" data-fr="Connexion…">Connecting…</span><button id="nouveau" data-fr="Nouveau">New</button><button id="arret" class="stop" hidden data-fr="Arrêter">Stop</button><button id="reprise" class="fort" hidden data-fr="Reprendre">Resume</button></header>
 <div id="demandes" aria-live="assertive"></div>
 <main id="fil"></main>
-<details><summary id="tonglets">Onglets confiés</summary><div id="onglets"></div><div class="rang"><button id="partager">Confier l'onglet affiché</button></div></details>
-<details><summary id="tsites">Sites autorisés</summary><div id="sites"></div></details>
-<form id="envoi"><textarea id="texte" aria-label="Message à Vibe" placeholder="Que doit faire Vibe dans cet onglet ?"></textarea><button class="fort" id="envoyer">Envoyer</button></form>
+<details><summary id="tonglets" data-fr="Onglets confiés">Shared tabs</summary><div id="onglets"></div><div class="rang"><button id="partager" data-fr="Confier l'onglet affiché">Share the current tab</button></div></details>
+<details><summary id="tsites" data-fr="Sites autorisés">Allowed sites</summary><div id="sites"></div></details>
+<form id="envoi"><textarea id="texte" aria-label="Message to Vibe" data-fr-label="Message à Vibe" placeholder="What should Vibe do in this tab?" data-fr-placeholder="Que doit faire Vibe dans cet onglet ?"></textarea><button class="fort" id="envoyer" data-fr="Envoyer">Send</button></form>
 <script type="module" src="panneau.js"></script></body></html>

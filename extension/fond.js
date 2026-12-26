@@ -1,10 +1,11 @@
 // Chef d'orchestre : relie le programme local, les outils et le panneau.
 import * as A from "./autorisations.js";
 import * as O from "./onglets.js";
+import { L } from "./langue.js";
 import { outils, resumer, page, calme } from "./outils.js";
 
 const RELAIS = "pilote_vibe";
-let port = null, relais = { ok: false, message: "Connexion au relais…", vibe: false }, clients = 0;
+let port = null, relais = { ok: false, message: L("Connecting to the bridge…", "Connexion au relais…"), vibe: false }, clients = 0;
 let journal = [], chat = { session: null, occupe: false };
 const panneaux = new Set();
 
@@ -37,11 +38,11 @@ let couper; let coupure = new Promise((_, ko) => { couper = ko; }); coupure.catc
 function arreter() {
   if (O.gel.arrete) return;
   O.gel.arrete = true; chrome.storage.session.set({ arrete: true });
-  couper(new Error("L'utilisateur a arrêté Vibe. N'appelle plus d'outil et attends ses consignes."));
+  couper(new Error(L("The user stopped Vibe. Do not call any more tools; wait for their instructions.", "L'utilisateur a arrêté Vibe. N'appelle plus d'outil et attends ses consignes.")));
   A.toutRefuser();
   if (chat.occupe) envoyer({ t: "chatStop" });
   for (const id of O.etats.keys()) { page(id, 0, { action: "temoin", on: false }).catch(() => {}); O.detacher(id); }
-  noter("info", "Vibe est arrêté.");
+  noter("info", L("Vibe is stopped.", "Vibe est arrêté."));
 }
 function reprendre() {
   if (!O.gel.arrete) return;
@@ -60,8 +61,8 @@ function repos(id) {
 }
 async function executer(nom, args) {
   await pret;
-  if (O.gel.arrete) throw new Error("L'utilisateur a arrêté Vibe. Il doit appuyer sur Reprendre dans le panneau.");
-  if (!Object.hasOwn(outils, nom)) throw new Error(`Outil inconnu : ${nom}`);
+  if (O.gel.arrete) throw new Error(L("The user stopped Vibe. They must press Resume in the panel.", "L'utilisateur a arrêté Vibe. Il doit appuyer sur Reprendre dans le panneau."));
+  if (!Object.hasOwn(outils, nom)) throw new Error(L(`Unknown tool: ${nom}`, `Outil inconnu : ${nom}`));
   const texte = resumer(nom, args), ligne = texte && noter("outil", texte, "cours"), id = args.tabId;
   try {
     const travail = (async () => {
@@ -78,7 +79,7 @@ async function executer(nom, args) {
       const e = O.etat(id), h = O.hoteDe((await chrome.tabs.get(id)).url);
       if (h && A.permis(h) && !O.gel.arrete) page(id, 0, { action: "temoin", on: true }).catch(() => {});
       repos(id);
-      if (e.dialogues.length) { const d = `\nBoîte de dialogue de la page : ${e.dialogues.splice(0).join(" ; ")}`; if (typeof r === "string") r += d; else if (r) r.texte += d; }
+      if (e.dialogues.length) { const d = `\nPage dialog: ${e.dialogues.splice(0).join(" ; ")}`; if (typeof r === "string") r += d; else if (r) r.texte += d; }
     }
     if (ligne) ligne.etat = "ok";
     return r;
@@ -96,13 +97,13 @@ function connecter() {
     const m = chrome.runtime.lastError?.message || "";
     if (port === p) port = null;
     clients = 0; chat.occupe = false;
-    if (!relais.fixe) relais = { ok: false, vibe: false, message: /not found|forbidden/i.test(m) ? "Le relais n'est pas installé. Lance installer.bat, puis redémarre le navigateur." : `Relais déconnecté. ${m}` };
+    if (!relais.fixe) relais = { ok: false, vibe: false, message: /not found|forbidden/i.test(m) ? L("The bridge is not installed. Run installer.bat, then restart the browser.", "Le relais n'est pas installé. Lance installer.bat, puis redémarre le navigateur.") : L(`Bridge disconnected. ${m}`, `Relais déconnecté. ${m}`) };
     actualiser(); setTimeout(connecter, 5000);
   });
 }
 async function recevoir(m) {
-  if (m.t === "bonjour") relais = { ok: true, vibe: m.vibe, message: "Relais connecté" };
-  else if (m.t === "indisponible") relais = { ok: false, vibe: false, fixe: true, message: m.message };
+  if (m.t === "bonjour") relais = { ok: true, vibe: m.vibe, message: L("Bridge connected", "Relais connecté") };
+  else if (m.t === "indisponible") relais = { ok: false, vibe: false, fixe: true, message: L("Another browser or profile is already using Vibe. Close it, then reload the extension.", "Un autre navigateur ou profil utilise déjà Vibe. Ferme-le, puis recharge l'extension.") };
   else if (m.t === "clients") clients = m.n;
   else if (m.t === "appel") {
     try { envoyer({ t: "reponse", client: m.client, id: m.id, resultat: await executer(m.outil, m.args || {}) }); }
@@ -110,7 +111,7 @@ async function recevoir(m) {
     return;
   }
   else if (m.t === "chatTexte") noter("vibe", m.texte);
-  else if (m.t === "chatFin") { chat.occupe = false; if (m.erreur && !O.gel.arrete) noter("erreur", m.erreur); }
+  else if (m.t === "chatFin") { chat.occupe = false; if (m.erreur && !O.gel.arrete) noter("erreur", { demarrage: L(`Vibe did not start: ${m.detail}`, `Vibe n'a pas démarré : ${m.detail}`), arret: L(`Vibe stopped with an error. ${m.detail}`, `Vibe s'est arrêté avec une erreur. ${m.detail}`), vide: L("Vibe gave no answer.", "Vibe n'a rien répondu.") }[m.erreur] || m.erreur); }
   actualiser();
 }
 chrome.alarms.create("relais", { periodInMinutes: 1 });
@@ -139,7 +140,7 @@ const commandes = {
     chat.session ||= crypto.randomUUID();
     noter("moi", texte);
     // Le titre de l'onglet vient du site : on ne le glisse pas dans la consigne.
-    const contexte = `[L'utilisateur écrit depuis le panneau du navigateur. Utilise les outils navigateur_* pour agir dans ses onglets.${t ? ` L'onglet qu'il regarde a pour tabId ${t.id}.` : " Aucun site n'est ouvert devant lui."} Réponds brièvement, dans sa langue.]\n\n`;
+    const contexte = `[The user is writing from the browser panel. Use the navigateur_* tools to act in their tabs.${t ? ` The tab they are looking at has tabId ${t.id}.` : " No website is open in front of them."} Answer briefly, in their language.]\n\n`;
     envoyer({ t: "chat", texte: contexte + texte, session: chat.session, suite });
   },
 };

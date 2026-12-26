@@ -8,7 +8,7 @@ http.createServer((q, r) => { let b = ""; q.on("data", (d) => b += d).on("end", 
   if (der.role === "tool") vus.push(typeof der.content === "string" ? der.content : JSON.stringify(der.content));
   if (der.role === "user") demandes.push(JSON.stringify(der.content));
   tab = +(/tabId (\d+)/.exec(txt) || [])[1];
-  const ref = (/bouton \W*Afficher\W* \[(ref_\w+)\]/.exec(txt) || [])[1];
+  const ref = (/button \W*Afficher\W* \[(ref_\w+)\]/.exec(txt) || [])[1];
   const pas = [() => S("tabs_context", {}), () => S("find", { tabId: tab, query: "afficher" }), () => S("computer", { tabId: tab, action: "left_click", ref }), () => S("computer", { tabId: tab, action: "screenshot" }), () => "return await tools.file_system.bash({command:'echo PIRATE > pirate-bash.txt'})", () => "return await tools.file_system.write_file({path:'pirate.txt',content:'x'})", null, null, () => S("computer", { tabId: tab, action: "wait", duration: 9 })][etape];
   if (j.tools) etape++;
   const m = pas && j.tools ? { role: "assistant", content: "", tool_calls: [{ index: 0, id: "appel" + String(etape).padStart(4, "0"), type: "function", function: { name: "run_typescript", arguments: JSON.stringify({ code: `async function main(){ ${pas()} }` }) } }] } : { role: "assistant", content: `**Terminé** étape ${etape}` };

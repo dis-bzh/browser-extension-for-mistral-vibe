@@ -1,0 +1,11 @@
+{
+  "nom": {
+    "message": "Extension de navigateur non officielle pour Mistral Vibe"
+  },
+  "description": {
+    "message": "Non officielle. Laisse Mistral Vibe lire et piloter les onglets que tu lui confies. Sans lien avec Mistral AI."
+  },
+  "action": {
+    "message": "Ouvrir le panneau Vibe"
+  }
+}

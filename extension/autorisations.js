@@ -1,6 +1,8 @@
 // Qui a le droit de faire quoi. Toutes les demandes à l'utilisateur passent par ici.
 // Niveaux d'un site : "autorise" (lire et agir), "libre" (sans confirmation des boutons sensibles), "bloque".
 
+import { L } from "./langue.js";
+
 let sites = {};               // choix durables
 let session = new Set();      // sites acceptés jusqu'à la fermeture du navigateur
 const demandes = new Map();
@@ -29,14 +31,14 @@ export async function regler(hote, n) {
 export async function exigerSite(hote) {
   await pret;
   if (permis(hote)) return;
-  if (niveau(hote) === "bloque") throw new Error(`L'utilisateur a bloqué le site ${hote}.`);
-  const r = await demander({ genre: "site", hote, texte: `Vibe veut lire ${hote} et y agir.` });
+  if (niveau(hote) === "bloque") throw new Error(L(`The user blocked the site ${hote}.`, `L'utilisateur a bloqué le site ${hote}.`));
+  const r = await demander({ genre: "site", hote, texte: L(`Vibe wants to read ${hote} and act on it.`, `Vibe veut lire ${hote} et y agir.`) });
   if (r === "toujours") await regler(hote, "autorise");
   else if (r === "session") { session.add(hote); await garder(); prevenir(); }
-  else throw new Error(`L'utilisateur n'a pas autorisé l'accès à ${hote}. N'insiste pas et demande-lui comment continuer.`);
+  else throw new Error(L(`The user did not allow access to ${hote}. Do not insist; ask them how to continue.`, `L'utilisateur n'a pas autorisé l'accès à ${hote}. N'insiste pas et demande-lui comment continuer.`));
 }
 export async function confirmer(hote, texte, detail = "") {
-  if (await demander({ genre: "action", hote, texte, detail }) !== "oui") throw new Error("L'utilisateur n'a pas accepté cette action. N'insiste pas et demande-lui comment continuer.");
+  if (await demander({ genre: "action", hote, texte, detail }) !== "oui") throw new Error(L("The user did not accept this action. Do not insist; ask them how to continue.", "L'utilisateur n'a pas accepté cette action. N'insiste pas et demande-lui comment continuer."));
 }
 
 export function demander(d) {

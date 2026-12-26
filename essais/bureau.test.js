@@ -45,8 +45,8 @@ http.createServer((q, r) => { let b = ""; q.on("data", (d) => b += d).on("end", 
     const tour = async (canal, sessionId, avant) => { await req(canal, "turn/start", { sessionId, message: [{ type: "text", text: "Lis la page avec le navigateur" }] }); await attendre(() => vus.length >= avant + 2, "outils"); };
     const s1 = await session("2");
     const t1 = tour("2", s1, 0); await p.getByRole("button", { name: "Autoriser pour cette session" }).click({ timeout: 30000 }); await t1;
-    assert.match(vus[1], /contenu_de_page/); console.log("ok   Desktop simulé : session locale, onglet ouvert, page lue, accord demandé dans le navigateur");
-    const s2 = await session("3"); await tour("3", s2, 2); assert.match(vus[3], /contenu_de_page/); console.log("ok   deuxième session en parallèle");
+    assert.match(vus[1], /page_content/); console.log("ok   Desktop simulé : session locale, onglet ouvert, page lue, accord demandé dans le navigateur");
+    const s2 = await session("3"); await tour("3", s2, 2); assert.match(vus[3], /page_content/); console.log("ok   deuxième session en parallèle");
   } catch (e) { code = 1; console.log("ÉCHEC", e.message, "\nvus", vus.map((x) => x.slice(0, 500)), "\naccords", accords, "\nvues", b.vues, err); }
   v.kill(); await b.fin(); fs.rmSync(projet, { recursive: true, force: true }); process.exit(code);
 })();

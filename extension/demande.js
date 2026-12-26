@@ -1,4 +1,6 @@
 import { carte } from "./carte.js";
+import { traduirePage } from "./langue.js";
+traduirePage();
 const id = +new URLSearchParams(location.search).get("id"), port = chrome.runtime.connect({ name: "demande" });
 let montre = false;
 port.onMessage.addListener((e) => {

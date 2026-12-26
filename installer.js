@@ -2,6 +2,7 @@
 // Installe le relais pour l'utilisateur courant, sans droits d'administrateur. « --desinstaller » retire tout.
 const fs = require("fs"), path = require("path"), os = require("os"), { execFileSync } = require("child_process");
 const { dossier } = require("./pont/commun");
+const L = (en, fr) => /^fr/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? fr : en;
 const WIN = process.platform === "win32", NOM = "pilote_vibe";
 const ID = fs.readFileSync(path.join(__dirname, "pont", "identifiant.txt"), "utf8").trim();
 const CLES = ["BraveSoftware\\Brave-Browser", "Google\\Chrome", "Chromium"].map((k) => `HKCU\\Software\\${k}\\NativeMessagingHosts\\${NOM}`);
@@ -55,7 +56,7 @@ function configurer(ajouter) {
   if (ajouter) {
     const entete = t.search(/^\s*\[\[?[\w."' -]+\]\]?\s*(#.*)?$/m), haut = entete < 0 ? t : t.slice(0, entete);
     const vide = haut.replace(/^[ \t]*mcp_servers[ \t]*=[ \t]*\[\s*\][ \t]*(#.*)?$/m, "");
-    if (/^\s*mcp_servers\s*=/m.test(vide)) throw new Error("la liste mcp_servers de " + CONFIG + " est écrite sur une ligne. Envoie-moi cette ligne pour que je l'adapte.");
+    if (/^\s*mcp_servers\s*=/m.test(vide)) throw new Error(L(`the mcp_servers list in ${CONFIG} is written on one line. Turn it into [[mcp_servers]] sections, then run this installer again.`, `la liste mcp_servers de ${CONFIG} est écrite sur une ligne. Transforme-la en sections [[mcp_servers]], puis relance cet installateur.`));
     t = (vide + t.slice(haut.length)).trimEnd();
     const q = JSON.stringify;
     t += (t ? "\n\n" : "") + ["[[mcp_servers]]", 'name = "navigateur"', 'transport = "stdio"', "command = " + q(process.execPath), "args = [" + q(path.join(dossier, "pont", "serveur-mcp.js")) + "]", "tool_timeout_sec = 600.0", ""].join("\n");
@@ -72,7 +73,7 @@ if (process.argv.includes("--desinstaller")) {
   else for (const d of DOSSIERS) fs.rmSync(path.join(d, NOM + ".json"), { force: true });
   try { configurer(false); } catch (e) { console.log("[!] " + e.message); }
   fs.rmSync(dossier, { recursive: true, force: true });
-  console.log("Désinstallé. Retire aussi l'extension dans brave://extensions.");
+  console.log(L("Uninstalled. Also remove the extension in brave://extensions.", "Désinstallé. Retire aussi l'extension dans brave://extensions."));
   process.exit(0);
 }
 
@@ -84,22 +85,29 @@ fs.writeFileSync(path.join(dossier, "config.json"), JSON.stringify({ vibe }, nul
 const lanceur = path.join(dossier, WIN ? "relais.bat" : "relais.sh");
 const node = /^[\x20-\x7e]+$/.test(process.execPath) ? process.execPath : "node";
 fs.writeFileSync(lanceur, WIN ? `@echo off\r\n"${node}" "%~dp0pont\\relais.js"\r\n` : `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/pont/relais.js"\n`, { mode: 0o700 });
-const manifeste = JSON.stringify({ name: NOM, description: "Relais entre le navigateur et Mistral Vibe", path: lanceur, type: "stdio", allowed_origins: [`chrome-extension://${ID}/`] }, null, 2);
+const manifeste = JSON.stringify({ name: NOM, description: "Bridge between the browser and Mistral Vibe", path: lanceur, type: "stdio", allowed_origins: [`chrome-extension://${ID}/`] }, null, 2);
 if (WIN) {
   const f = path.join(dossier, NOM + ".json"); fs.writeFileSync(f, manifeste);
   for (const c of CLES) execFileSync("reg.exe", ["add", c, "/ve", "/t", "REG_SZ", "/d", f, "/f"], { stdio: "ignore" });
 } else for (const d of DOSSIERS) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, NOM + ".json"), manifeste); }
-console.log("[ok] Relais installé dans " + dossier);
+console.log(L("[ok] Bridge installed in ", "[ok] Relais installé dans ") + dossier);
 
 try {
   configurer(true);
-  console.log("[ok] Vibe Desktop configuré : " + CONFIG);
-  console.log(vibe ? "[ok] Ligne de commande trouvée, le panneau peut aussi discuter : " + vibe : "[i] Tu écriras tes demandes dans Vibe Desktop, en mode Code.");
-} catch (e) { console.log("[!] Vibe n'a pas pu être configuré : " + e.message); process.exitCode = 1; }
-console.log(`
+  console.log(L("[ok] Vibe Desktop configured: ", "[ok] Vibe Desktop configuré : ") + CONFIG);
+  console.log(vibe ? L("[ok] Command line found, the panel can also chat: ", "[ok] Ligne de commande trouvée, le panneau peut aussi discuter : ") + vibe : L("[i] Write your requests in Vibe Desktop, in Code mode.", "[i] Tu écriras tes demandes dans Vibe Desktop, en mode Code."));
+} catch (e) { console.log(L("[!] Vibe could not be configured: ", "[!] Vibe n'a pas pu être configuré : ") + e.message); process.exitCode = 1; }
+const ext = path.join(dossier, "extension");
+console.log(L(`
+In Brave:
+  1. Open brave://extensions and turn on "Developer mode".
+  2. Click "Load unpacked".
+  3. Choose this folder: ${ext}
+
+Then quit Vibe Desktop completely and open it again.`, `
 Dans Brave :
   1. Ouvre brave://extensions et active le « Mode développeur ».
   2. Clique sur « Charger l'extension non empaquetée ».
-  3. Choisis ce dossier : ${path.join(dossier, "extension")}
+  3. Choisis ce dossier : ${ext}
 
-Ensuite, ferme complètement Vibe Desktop et rouvre-le.`);
+Ensuite, ferme complètement Vibe Desktop et rouvre-le.`));

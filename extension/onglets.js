@@ -1,5 +1,6 @@
 // Les onglets confiés à Vibe vivent dans un groupe à part. Vibe ne voit que ceux-là.
 import { demander } from "./autorisations.js";
+import { L } from "./langue.js";
 
 export const gel = { arrete: false };
 export const etats = new Map();   // id -> { attache, console, journal, reseau, hote, echelle, dialogues }
@@ -19,7 +20,7 @@ export const hoteDe = (url) => { try { const u = new URL(url); return /^https?:$
 export function suivre(id) { if (!etats.has(id)) etats.set(id, { attache: null, console: false, journal: [], reseau: [], hote: null, echelle: 1, dialogues: [] }); }
 export function etat(id) {
   const e = etats.get(id);
-  if (!e) throw new Error(`L'onglet ${id} n'est pas confié à Vibe : il a été fermé, ou l'utilisateur l'a repris. Appelle tabs_context pour voir les onglets disponibles.`);
+  if (!e) throw new Error(L(`Tab ${id} is not shared with Vibe: it was closed, or the user took it back. Call tabs_context to see the available tabs.`, `L'onglet ${id} n'est pas confié à Vibe : il a été fermé, ou l'utilisateur l'a repris. Appelle tabs_context pour voir les onglets disponibles.`));
   return e;
 }
 export async function ajouter(id) {
@@ -62,7 +63,7 @@ export function charger(id, action, cible = null, delai = 20000) {
     const c = (d) => { if (mien(d)) commis = true; };
     const f = (d) => { if (mien(d) && commis) fini(); };
     const i = (d) => { if (mien(d) && !depart && (cible ? d.url === cible : d.transitionQualifiers.includes("forward_back"))) fini(); };
-    const g = (d) => { if (d.tabId === id && d.frameId === 0 && d.error !== "net::ERR_ABORTED") fini(new Error(`La page n'a pas pu se charger (${d.error}).`)); };
+    const g = (d) => { if (d.tabId === id && d.frameId === 0 && d.error !== "net::ERR_ABORTED") fini(new Error(L(`The page could not load (${d.error}).`, `La page n'a pas pu se charger (${d.error}).`))); };
     const m = setTimeout(() => fini(), delai);
     W.onBeforeNavigate.addListener(a); W.onCommitted.addListener(c); W.onCompleted.addListener(f); internes.forEach((x) => x.addListener(i)); W.onErrorOccurred.addListener(g);
     Promise.resolve().then(action).catch(fini);
@@ -85,18 +86,18 @@ export function attacher(id) {
       await chrome.debugger.attach({ tabId: id }, "1.3").catch((x) => { if (!/already attached/i.test(x.message) || !/this extension|same/i.test(x.message)) throw x; });
       await brut(id, "Page.enable");
       await brut(id, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
-    } catch (x) { e.attache = null; throw new Error(`Impossible de piloter cet onglet : ${x.message}. Les outils de développement y sont peut-être ouverts, ou la page est protégée.`); }
+    } catch (x) { e.attache = null; throw new Error(L(`This tab cannot be controlled: ${x.message}. Its developer tools may be open, or the page is protected.`, `Impossible de piloter cet onglet : ${x.message}. Les outils de développement y sont peut-être ouverts, ou la page est protégée.`)); }
   })();
 }
 const brut = (id, m, p) => chrome.debugger.sendCommand({ tabId: id }, m, p);
 export async function cdp(id, methode, params = {}, delai = 15000) {
-  if (gel.arrete) throw new Error("L'utilisateur a arrêté Vibe.");
+  if (gel.arrete) throw new Error(L("The user stopped Vibe.", "L'utilisateur a arrêté Vibe."));
   await attacher(id);
   const e = etat(id);
   let m;
   try {
     // Le délai est suspendu tant qu'une boîte de dialogue attend l'utilisateur.
-    return await Promise.race([brut(id, methode, params), new Promise((_, ko) => { let reste = delai; m = setInterval(() => { if (!e.dialogueOuvert && (reste -= 500) <= 0) ko(new Error("La page ne répond pas.")); }, 500); })]);
+    return await Promise.race([brut(id, methode, params), new Promise((_, ko) => { let reste = delai; m = setInterval(() => { if (!e.dialogueOuvert && (reste -= 500) <= 0) ko(new Error(L("The page is not responding.", "La page ne répond pas."))); }, 500); })]);
   } finally { clearInterval(m); }
 }
 export async function detacher(id) {
@@ -123,8 +124,8 @@ chrome.debugger.onEvent.addListener((src, methode, p) => {
 async function dialogue(id, e, p) {
   let accept = true;
   e.dialogueOuvert = true;
-  if (p.type !== "alert") accept = await demander({ genre: "action", hote: hoteDe(p.url) || p.url, texte: p.type === "beforeunload" ? "accepter de quitter la page" : `répondre OK à : « ${p.message.slice(0, 300)} »` }) === "oui";
-  e.dialogues.push(`${p.type} « ${p.message.slice(0, 300)} » : ${accept ? "OK" : "annulé"}`);
+  if (p.type !== "alert") accept = await demander({ genre: "action", hote: hoteDe(p.url) || p.url, texte: p.type === "beforeunload" ? L("agree to leave the page", "accepter de quitter la page") : L(`answer OK to: "${p.message.slice(0, 300)}"`, `répondre OK à : « ${p.message.slice(0, 300)} »`) }) === "oui";
+  e.dialogues.push(`${p.type} "${p.message.slice(0, 300)}": ${accept ? "OK" : "cancelled"}`);
   await brut(id, "Page.handleJavaScriptDialog", { accept, promptText: p.defaultPrompt }).catch(() => {});
   e.dialogueOuvert = false;
 }

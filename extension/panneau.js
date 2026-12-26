@@ -1,4 +1,6 @@
 import { carte, el } from "./carte.js";
+import { L, traduirePage } from "./langue.js";
+traduirePage();
 const $ = (s) => document.querySelector(s);
 let port, etat;
 const dire = (c, o = {}) => port.postMessage({ c, ...o });
@@ -10,7 +12,7 @@ function formater(t) {
 }
 function dessiner() {
   const e = etat;
-  $("#statut").textContent = e.arrete ? "Vibe est arrêté" : !e.relais.ok ? e.relais.message : e.chat.occupe ? "Vibe travaille…" : e.clients ? "Vibe est connecté" : e.relais.vibe ? "Prêt" : "Prêt. Écris ta demande dans Vibe Desktop.";
+  $("#statut").textContent = e.arrete ? L("Vibe is stopped", "Vibe est arrêté") : !e.relais.ok ? e.relais.message : e.chat.occupe ? L("Vibe is working…", "Vibe travaille…") : e.clients ? L("Vibe is connected", "Vibe est connecté") : e.relais.vibe ? L("Ready", "Prêt") : L("Ready. Write your request in Vibe Desktop.", "Prêt. Écris ta demande dans Vibe Desktop.");
   $("#statut").className = e.relais.ok && !e.arrete ? "ok" : "";
   $("#arret").hidden = e.arrete || !(e.chat.occupe || e.clients); $("#reprise").hidden = !e.arrete;
   $("#envoi").hidden = $("#nouveau").hidden = !e.relais.vibe;
@@ -25,19 +27,19 @@ function dessiner() {
     const n = el("div", { className: `ligne ${l.genre} ${l.etat || ""}` }, ...(l.genre === "vibe" ? formater(l.texte) : [l.texte]));
     if (l.detail) n.append(el("small", {}, l.detail));
     return n;
-  }) : [el("p", { className: "vide" }, e.relais.vibe ? "Écris ici ce que Vibe doit faire dans l'onglet affiché, ou demande-le dans Vibe Desktop. Vibe demandera ton accord pour chaque nouveau site." : "Dans Vibe Desktop, ouvre une session Code locale et demande par exemple : « Avec le navigateur, ouvre wikipedia.org et résume la page d'accueil. » Ce que fait Vibe s'affiche ici, et il demande ton accord pour chaque nouveau site.")]));
+  }) : [el("p", { className: "vide" }, e.relais.vibe ? L("Write here what Vibe should do in the current tab, or ask in Vibe Desktop. Vibe asks for your permission on each new site.", "Écris ici ce que Vibe doit faire dans l'onglet affiché, ou demande-le dans Vibe Desktop. Vibe demandera ton accord pour chaque nouveau site.") : L("In Vibe Desktop, open a local Code session and ask, for example: “With the browser, open wikipedia.org and summarize the home page.” What Vibe does appears here, and it asks for your permission on each new site.", "Dans Vibe Desktop, ouvre une session Code locale et demande par exemple : « Avec le navigateur, ouvre wikipedia.org et résume la page d'accueil. » Ce que fait Vibe s'affiche ici, et il demande ton accord pour chaque nouveau site."))]));
   if (bas) fil.scrollTop = fil.scrollHeight;
 
-  $("#tonglets").textContent = `Onglets confiés (${e.onglets.length})`;
-  $("#onglets").replaceChildren(...e.onglets.map((t) => el("div", { className: "rang" }, el("span", { title: t.url }, t.titre || t.url), el("button", { textContent: "Reprendre l'onglet", onclick: () => dire("retirer", { id: t.id }) }))));
+  $("#tonglets").textContent = L(`Shared tabs (${e.onglets.length})`, `Onglets confiés (${e.onglets.length})`);
+  $("#onglets").replaceChildren(...e.onglets.map((t) => el("div", { className: "rang" }, el("span", { title: t.url }, t.titre || t.url), el("button", { textContent: L("Take back the tab", "Reprendre l'onglet"), onclick: () => dire("retirer", { id: t.id }) }))));
   if (document.activeElement?.localName !== "select") {
     const s = Object.entries(e.sites);
     $("#tsites").textContent = `Sites (${s.length})`;
     $("#sites").replaceChildren(...(s.length ? s.map(([h, n]) => {
-      const c = el("select", { ariaLabel: `Droits de ${h}`, onchange: () => { dire("regler", { hote: h, niveau: c.value }); c.blur(); } });
-      for (const [v, t] of [...(n === "session" ? [["session", "Cette session"]] : []), ["autorise", "Autorisé"], ["libre", "Autorisé, sans confirmation"], ["bloque", "Bloqué"], ["", "Oublier"]]) c.append(el("option", { value: v, selected: v === n }, t));
+      const c = el("select", { ariaLabel: L(`Permissions for ${h}`, `Droits de ${h}`), onchange: () => { dire("regler", { hote: h, niveau: c.value }); c.blur(); } });
+      for (const [v, t] of [...(n === "session" ? [["session", L("This session", "Cette session")]] : []), ["autorise", L("Allowed", "Autorisé")], ["libre", L("Allowed, no confirmation", "Autorisé, sans confirmation")], ["bloque", L("Blocked", "Bloqué")], ["", L("Forget", "Oublier")]]) c.append(el("option", { value: v, selected: v === n }, t));
       return el("div", { className: "rang" }, el("span", {}, h), c);
-    }) : [el("p", { className: "vide" }, "Aucun site pour l'instant.")]));
+    }) : [el("p", { className: "vide" }, L("No site yet.", "Aucun site pour l'instant."))]));
   }
 }
 $("#arret").onclick = () => dire("arreter"); $("#reprise").onclick = () => dire("reprendre"); $("#nouveau").onclick = () => dire("nouveau"); $("#partager").onclick = () => dire("partager");

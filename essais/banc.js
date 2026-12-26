@@ -11,13 +11,13 @@ require("child_process").execFileSync(process.execPath, [path.join(__dirname, ".
 const { dossier } = require("../pont/commun");
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 exports.pause = pause;
-exports.demarrer = async () => {
+exports.demarrer = async (langue = "fr") => {
   const serveurs = [8971, 8972].map((p) => http.createServer((q, r) => { const f = path.join(__dirname, path.basename(q.url)); if (q.url === "/api/donnees") { r.setHeader("content-type", "application/json"); return r.end("{}"); } if (!/\.html$/.test(q.url) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", "text/html;charset=utf-8"); setTimeout(() => r.end(fs.readFileSync(f)), /lente/.test(f) ? 500 : 0); }).listen(p));
   // Sous Windows, le Chromium d'essai lit sa propre clé de registre ; ailleurs, le dossier du profil.
   if (WIN) require("child_process").execFileSync("reg.exe", ["add", "HKCU\\Software\\Google\\Chrome for Testing\\NativeMessagingHosts\\pilote_vibe", "/ve", "/t", "REG_SZ", "/d", path.join(dossier, "pilote_vibe.json"), "/f"], { stdio: "ignore" });
   else fs.cpSync(path.join(os.homedir(), ".config/chromium/NativeMessagingHosts"), path.join(profil, "NativeMessagingHosts"), { recursive: true });
   const ext = path.join(dossier, "extension");
-  const ctx = await chromium.launchPersistentContext(profil, { channel: "chromium", headless: true, viewport: null, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--window-size=1100,900", ...(process.env.ECHELLE ? [`--force-device-scale-factor=${process.env.ECHELLE}`] : [])] });
+  const ctx = await chromium.launchPersistentContext(profil, { channel: "chromium", headless: true, viewport: null, env: { ...process.env, LANGUAGE: langue, LANG: langue === "fr" ? "fr_FR.UTF-8" : "en_US.UTF-8" }, args: [`--lang=${langue}`, `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--window-size=1100,900", ...(process.env.ECHELLE ? [`--force-device-scale-factor=${process.env.ECHELLE}`] : [])] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker", { timeout: 15000 });
   const id = new URL(sw.url()).host;
   const reponses = []; const vues = [];
@@ -27,7 +27,7 @@ exports.demarrer = async () => {
     await p.waitForLoadState().catch(() => {});
     if (!p.url().includes("demande.html")) return;
     const t = await p.locator(".demande").innerText().catch(() => ""); vues.push(t.replace(/\s+/g, " "));
-    const choix = reponses.shift() || "Refuser";
+    const choix = reponses.shift() || (langue === "fr" ? "Refuser" : "Deny");
     await p.getByRole("button", { name: choix }).click({ timeout: 4000 }).catch((e) => vues.push("ERREUR " + e.message));
   });
   return { ctx, sw, id, dossier, reponses, vues, async fin() { await ctx.close(); serveurs.forEach((s) => s.close()); try { fs.rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} } };

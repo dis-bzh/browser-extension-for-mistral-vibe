@@ -1,15 +1,17 @@
 {
-  "name": "pilote-vibe",
-  "version": "0.2.1",
+  "name": "browser-extension-for-mistral-vibe",
+  "version": "0.3.0",
   "private": true,
-  "description": "Extension Brave et Chrome qui laisse Mistral Vibe piloter le navigateur (non officiel)",
+  "license": "Apache-2.0",
+  "description": "Unofficial Brave and Chrome extension that lets Mistral Vibe control the browser",
   "engines": { "node": ">=22" },
   "scripts": {
     "verifier": "node essais/verifier.js",
     "essai:installateur": "node --test essais/installeur.test.js",
     "essai:outils": "node essais/outils.test.js",
     "essai:discussion": "node essais/discussion.test.js",
-    "essai:bureau": "node essais/bureau.test.js"
+    "essai:bureau": "node essais/bureau.test.js",
+    "essai:langue": "node essais/langue.test.js"
   },
   "devDependencies": { "playwright": "1.63.0", "smol-toml": "^1.4.0" }
 }

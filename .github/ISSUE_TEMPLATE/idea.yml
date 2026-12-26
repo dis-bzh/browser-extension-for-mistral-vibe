@@ -1,0 +1,15 @@
+name: Feature request / Amélioration
+description: Suggest a precise change / Proposer un changement précis
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: What do you need to do? / Que veux-tu pouvoir faire ?
+      description: Describe the need for any website, not only one. / Décris le besoin pour n'importe quel site, pas un seul.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Your idea / Ton idée

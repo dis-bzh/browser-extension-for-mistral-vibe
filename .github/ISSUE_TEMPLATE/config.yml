@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea / Question ou idée
+    url: https://github.com/dis-bzh/browser-extension-for-mistral-vibe/discussions
+    about: Ask, suggest or talk about how you use it. En français ou en anglais.
+  - name: Security flaw / Faille de sécurité
+    url: https://github.com/dis-bzh/browser-extension-for-mistral-vibe/security/advisories/new
+    about: Report it privately, never in a public issue. À signaler en privé.

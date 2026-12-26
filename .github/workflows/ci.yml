@@ -66,6 +66,9 @@ jobs:
         run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
       - name: Outils du navigateur
         run: VIBE_EXE="$VIBE" npm run essai:outils
+      - name: Interface en anglais
+        if: ${{ !cancelled() }}
+        run: npm run essai:langue
       - name: Discussion depuis le panneau
         if: ${{ !cancelled() }}
         run: VIBE_EXE="$VIBE" npm run essai:discussion
@@ -90,11 +93,12 @@ jobs:
           persist-credentials: false
       - uses: actions/upload-artifact@v7
         with:
-          name: pilote-vibe
+          name: browser-extension-for-mistral-vibe
           path: |
             extension/
             pont/
             installer.js
             installer.bat
             desinstaller.bat
-            README.md
+            LICENSE
+            *.md
