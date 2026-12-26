@@ -11,6 +11,10 @@ const DOSSIERS = process.platform === "darwin"
   ? ["BraveSoftware/Brave-Browser", "Google/Chrome", "Chromium"].map((d) => path.join(os.homedir(), "Library/Application Support", d, "NativeMessagingHosts"))
   : ["BraveSoftware/Brave-Browser", "google-chrome", "chromium"].map((d) => path.join(conf, d, "NativeMessagingHosts"));
 
+// Firefox range ses programmes reliés ailleurs et reconnaît l'extension à son identifiant, pas à une adresse.
+const FIREFOX = WIN ? `HKCU\\Software\\Mozilla\\NativeMessagingHosts\\${NOM}` : path.join(os.homedir(), process.platform === "darwin" ? "Library/Application Support/Mozilla/NativeMessagingHosts" : ".mozilla/native-messaging-hosts");
+const ID_FIREFOX = "browser-extension-for-mistral-vibe@dis-bzh.github.io";
+
 const VIBE = WIN ? "vibe.exe" : "vibe";
 const lignes = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 15000, windowsHide: true }).split(/\r?\n/).map((l) => l.trim()).filter(Boolean); } catch { return []; } };
 const sousDossiers = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(d, e.name)); } catch { return []; } };
@@ -69,27 +73,32 @@ function configurer(ajouter) {
 const vibe = trouverVibe();
 
 if (process.argv.includes("--desinstaller")) {
-  if (WIN) for (const c of CLES) try { execFileSync("reg.exe", ["delete", c, "/f"], { stdio: "ignore" }); } catch {}
-  else for (const d of DOSSIERS) fs.rmSync(path.join(d, NOM + ".json"), { force: true });
+  if (WIN) for (const c of [...CLES, FIREFOX]) try { execFileSync("reg.exe", ["delete", c, "/f"], { stdio: "ignore" }); } catch {}
+  else for (const d of [...DOSSIERS, FIREFOX]) fs.rmSync(path.join(d, NOM + ".json"), { force: true });
   try { configurer(false); } catch (e) { console.log("[!] " + e.message); }
   fs.rmSync(dossier, { recursive: true, force: true });
-  console.log(L("Uninstalled. Also remove the extension in brave://extensions.", "Désinstallé. Retire aussi l'extension dans brave://extensions."));
+  console.log(L("Uninstalled. Also remove the extension in brave://extensions or about:addons.", "Désinstallé. Retire aussi l'extension dans brave://extensions ou about:addons."));
   process.exit(0);
 }
 
 fs.mkdirSync(dossier, { recursive: true, mode: 0o700 });
 for (const d of ["extension", "pont"]) { fs.rmSync(path.join(dossier, d), { recursive: true, force: true }); fs.cpSync(path.join(__dirname, d), path.join(dossier, d), { recursive: true }); }
+if (existe(path.join(__dirname, "construire.js"))) require("./construire")(path.join(dossier, "firefox"));
 fs.writeFileSync(path.join(dossier, "config.json"), JSON.stringify({ vibe }, null, 2));
 
 // Un .bat ne lit pas bien les accents d'un chemin : on reste en chemins relatifs, et sur PATH si besoin.
 const lanceur = path.join(dossier, WIN ? "relais.bat" : "relais.sh");
 const node = /^[\x20-\x7e]+$/.test(process.execPath) ? process.execPath : "node";
 fs.writeFileSync(lanceur, WIN ? `@echo off\r\n"${node}" "%~dp0pont\\relais.js"\r\n` : `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/pont/relais.js"\n`, { mode: 0o700 });
-const manifeste = JSON.stringify({ name: NOM, description: "Bridge between the browser and Mistral Vibe", path: lanceur, type: "stdio", allowed_origins: [`chrome-extension://${ID}/`] }, null, 2);
+const decrire = (droits) => JSON.stringify({ name: NOM, description: "Bridge between the browser and Mistral Vibe", path: lanceur, type: "stdio", ...droits }, null, 2);
+const manifeste = decrire({ allowed_origins: [`chrome-extension://${ID}/`] }), manifesteFirefox = decrire({ allowed_extensions: [ID_FIREFOX] });
 if (WIN) {
   const f = path.join(dossier, NOM + ".json"); fs.writeFileSync(f, manifeste);
   for (const c of CLES) execFileSync("reg.exe", ["add", c, "/ve", "/t", "REG_SZ", "/d", f, "/f"], { stdio: "ignore" });
+  const g = path.join(dossier, NOM + ".firefox.json"); fs.writeFileSync(g, manifesteFirefox);
+  execFileSync("reg.exe", ["add", FIREFOX, "/ve", "/t", "REG_SZ", "/d", g, "/f"], { stdio: "ignore" });
 } else for (const d of DOSSIERS) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, NOM + ".json"), manifeste); }
+if (!WIN) { fs.mkdirSync(FIREFOX, { recursive: true }); fs.writeFileSync(path.join(FIREFOX, NOM + ".json"), manifesteFirefox); }
 console.log(L("[ok] Bridge installed in ", "[ok] Relais installé dans ") + dossier);
 
 try {
@@ -104,10 +113,14 @@ In Brave:
   2. Click "Load unpacked".
   3. Choose this folder: ${ext}
 
+In Firefox (until it is closed): open about:debugging#/runtime/this-firefox, click "Load Temporary Add-on" and choose ${path.join(dossier, "firefox", "manifest.json")}
+
 Then quit Vibe Desktop completely and open it again.`, `
 Dans Brave :
   1. Ouvre brave://extensions et active le « Mode développeur ».
   2. Clique sur « Charger l'extension non empaquetée ».
   3. Choisis ce dossier : ${ext}
+
+Dans Firefox (jusqu'à sa fermeture) : ouvre about:debugging#/runtime/this-firefox, clique sur « Charger un module complémentaire temporaire » et choisis ${path.join(dossier, "firefox", "manifest.json")}
 
 Ensuite, ferme complètement Vibe Desktop et rouvre-le.`));

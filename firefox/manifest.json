@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_nom__",
+  "default_locale": "en",
+  "version": "0.4.0",
+  "description": "__MSG_description__",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "browser-extension-for-mistral-vibe@dis-bzh.github.io",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": { "required": ["websiteContent", "browsingActivity"] }
+    },
+    "gecko_android": { "strict_min_version": "142.0" }
+  },
+  "permissions": ["alarms", "notifications", "scripting", "storage", "tabGroups", "tabs", "webNavigation", "webRequest"],
+  "optional_permissions": ["nativeMessaging"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "scripts": ["fond.js"], "type": "module" },
+  "action": { "default_title": "__MSG_action__", "default_popup": "panneau.html", "default_icon": { "48": "icone48.png", "128": "icone128.png" }, "default_area": "navbar" },
+  "sidebar_action": { "default_title": "Vibe", "default_panel": "panneau.html", "default_icon": { "48": "icone48.png" }, "open_at_install": false },
+  "icons": { "48": "icone48.png", "128": "icone128.png" },
+  "commands": { "_execute_sidebar_action": { "suggested_key": { "default": "Alt+Shift+V" } } }
+}

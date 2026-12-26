@@ -28,6 +28,17 @@ You need [Node.js](https://nodejs.org) (LTS) and Vibe Desktop, opened at least o
 
 The installer adds a `navigateur` entry to Vibe's `config.toml` and keeps a backup. On Linux, run `node installer.js` for step 1; it shows the folder to choose.
 
+## Firefox, on a computer or Android (preview)
+
+Two ways to use it: with **your own [Mistral API key](https://console.mistral.ai)**, without Vibe or a computer (the only way on Android), or with **Vibe Desktop** on a computer.
+
+- **Try it on a computer:** run `node construire.js`, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose `dist/firefox/manifest.json`. Firefox removes it when it closes.
+- **Android and permanent installation** need a file signed by Mozilla.
+
+Add the key in the panel, under **Settings**, or press **Connect** there to use Vibe Desktop (run `installer.bat` first). Only one browser at a time can be connected to Vibe Desktop.
+
+Firefox does not let extensions make real clicks: they are simulated, and some websites may ignore them. The page console cannot be read. **Not tried on a real phone yet.**
+
 ## Use
 
 In Vibe Desktop, open a local **Code** session (not a cloud one) and ask:

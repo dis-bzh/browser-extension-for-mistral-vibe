@@ -1,6 +1,8 @@
 // Les outils offerts à Vibe. Chacun vérifie les droits avant de lire ou d'agir.
 import { exigerSite, confirmer, permis, niveau } from "./autorisations.js";
 import * as O from "./onglets.js";
+import { cdp, lireConsole } from "./protocole.js";
+import { FICHIERS_PAGE } from "./plateforme.js";
 import { L } from "./langue.js";
 
 const MAX_IMAGE = 1280;
@@ -12,7 +14,7 @@ async function page(id, cadre, message) {
   let r;
   try { r = await envoyer(); } catch { r = undefined; }
   if (r === undefined) {
-    try { await chrome.scripting.executeScript({ target: { tabId: id, frameIds: [cadre] }, files: ["page.js"], injectImmediately: true }); }
+    try { await chrome.scripting.executeScript({ target: { tabId: id, frameIds: [cadre] }, files: FICHIERS_PAGE, injectImmediately: true }); }
     catch (e) { throw new Error(L(`The browser protects this page, so Vibe cannot read it (${e.message}).`, `Le navigateur protège cette page, Vibe ne peut pas la lire (${e.message}).`)); }
     r = await envoyer();
   }
@@ -54,7 +56,7 @@ async function decalage(id, cadre) {
   }
   return { x, y };
 }
-async function cadreSous(id, x, y) {
+export async function cadreSous(id, x, y) {
   let cadre = 0;
   for (;;) {
     const r = await page(id, cadre, { action: "sous", x, y });
@@ -64,7 +66,7 @@ async function cadreSous(id, x, y) {
     cadre = e.cadre; x -= e.x; y -= e.y;
   }
 }
-async function cadreActif(id) {
+export async function cadreActif(id) {
   let cadre = 0;
   for (;;) {
     const r = await page(id, cadre, { action: "actif" });
@@ -90,6 +92,7 @@ async function verifier(id, cadre, demande) {
   return vu;
 }
 async function zoomNormal(id) {
+  if (!chrome.debugger) return; // sans débogueur, tout se mesure déjà en pixels de la page
   if (Math.abs(await chrome.tabs.getZoom(id) - 1) < 0.001) return;
   await chrome.tabs.setZoomSettings(id, { scope: "per-tab" }).catch(() => {});
   await chrome.tabs.setZoom(id, 1); await pause(150);
@@ -112,7 +115,7 @@ async function viser(id, a) {
 }
 const BITS = { alt: 1, option: 1, ctrl: 2, control: 2, cmd: 4, meta: 4, win: 4, super: 4, shift: 8, maj: 8 };
 const bits = (s = "") => s.toLowerCase().split("+").filter(Boolean).reduce((n, m) => { if (!BITS[m.trim()]) throw new Error(L(`Unknown modifier key: ${m}`, `Touche de modification inconnue : ${m}`)); return n | BITS[m.trim()]; }, 0);
-const souris = (id, type, x, y, o = {}) => O.cdp(id, "Input.dispatchMouseEvent", { type, x, y, ...o });
+const souris = (id, type, x, y, o = {}) => cdp(id, "Input.dispatchMouseEvent", { type, x, y, ...o });
 // Le bouton d'arrêt affiché dans la page s'efface pendant l'action pour ne pas recevoir le clic.
 async function sansTemoin(id, f) { await page(id, 0, { action: "temoin", on: false }).catch(() => {}); try { return await f(); } finally { if (!O.gel.arrete) await page(id, 0, { action: "temoin", on: true }).catch(() => {}); } }
 
@@ -143,8 +146,8 @@ function touche(nom) {
 }
 async function frapper(id, t, modifiers = 0) {
   const { text, ...k } = t, avecTexte = text && !(modifiers & 6);
-  await O.cdp(id, "Input.dispatchKeyEvent", { type: avecTexte ? "keyDown" : "rawKeyDown", ...k, modifiers, ...(avecTexte ? { text, unmodifiedText: text } : {}) });
-  await O.cdp(id, "Input.dispatchKeyEvent", { type: "keyUp", ...k, modifiers });
+  await cdp(id, "Input.dispatchKeyEvent", { type: avecTexte ? "keyDown" : "rawKeyDown", ...k, modifiers, ...(avecTexte ? { text, unmodifiedText: text } : {}) });
+  await cdp(id, "Input.dispatchKeyEvent", { type: "keyUp", ...k, modifiers });
 }
 async function appuyer(id, texte, repeter = 1) {
   await droit(id);
@@ -172,8 +175,8 @@ async function saisir(id, texte, r) {
   for (let i = 0; i < lignes.length; i++) {
     // Maj+Entrée : va à la ligne sans envoyer le message dans les messageries.
     if (i) await (champ.multi ? frapper(id, touche("Enter"), 8) : frapper(id, touche("space")));
-    if (texte.length <= 150) for (const c of lignes[i]) { /[\x20-\x7e]/.test(c) ? await frapper(id, touche(c === " " ? "space" : c), /[A-Z]/.test(c) ? 8 : 0) : await O.cdp(id, "Input.insertText", { text: c }); }
-    else if (lignes[i]) await O.cdp(id, "Input.insertText", { text: lignes[i] });
+    if (texte.length <= 150) for (const c of lignes[i]) { /[\x20-\x7e]/.test(c) ? await frapper(id, touche(c === " " ? "space" : c), /[A-Z]/.test(c) ? 8 : 0) : await cdp(id, "Input.insertText", { text: c }); }
+    else if (lignes[i]) await cdp(id, "Input.insertText", { text: lignes[i] });
   }
   return `Text typed in "${champ.nom}".`;
 }
@@ -188,7 +191,7 @@ async function capturer(id, region) {
     if (z.l < 2 || z.h < 2) throw new Error(L("The region to zoom into is too small.", "La région à agrandir est trop petite."));
     but = Math.min(4, MAX_IMAGE / Math.max(z.l, z.h));
   }
-  const prendre = () => O.cdp(id, "Page.captureScreenshot", { format: "jpeg", quality: 75, clip: { x: v.sx + z.x, y: v.sy + z.y, width: z.l, height: z.h, scale: but / v.dpr } }, 6000);
+  const prendre = () => cdp(id, "Page.captureScreenshot", { format: "jpeg", quality: 75, clip: { x: v.sx + z.x, y: v.sy + z.y, width: z.l, height: z.h, scale: but / v.dpr } }, 6000);
   const data = await sansTemoin(id, async () => {
     try { return (await prendre()).data; }
     catch { await chrome.tabs.update(id, { active: true }); await pause(400); return (await prendre()).data; }
@@ -304,12 +307,12 @@ export const outils = {
     const hote = await droit(tabId);
     await confirmer(hote, L("run this code in the page", "exécuter ce code dans la page"), text);
     if (await droit(tabId) !== hote) throw new Error(L("The page changed while permission was being asked.", "La page a changé pendant la demande."));
-    const r = await O.cdp(tabId, "Runtime.evaluate", { expression: text, awaitPromise: true, returnByValue: true, replMode: true, userGesture: true }, 30000);
+    const r = await cdp(tabId, "Runtime.evaluate", { expression: text, awaitPromise: true, returnByValue: true, replMode: true, userGesture: true }, 30000);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return baliser(hote, (r.result.value === undefined ? r.result.description || "undefined" : typeof r.result.value === "string" ? r.result.value : JSON.stringify(r.result.value, null, 1)).slice(0, 50000));
   },
   async read_console_messages({ tabId, pattern, onlyErrors, limit = 100, clear }) {
-    const hote = await droit(tabId), j = await O.lireConsole(tabId), re = pattern ? new RegExp(pattern, "i") : null;
+    const hote = await droit(tabId), j = await lireConsole(tabId), re = pattern ? new RegExp(pattern, "i") : null;
     const l = j.filter((m) => (!onlyErrors || /error|exception|assert/.test(m.niveau)) && (!re || re.test(m.texte))).slice(-limit);
     if (clear) j.length = 0;
     return l.length ? baliser(hote, l.map((m) => `[${m.niveau}] ${m.texte}`).join("\n")) : "No message.";
@@ -322,6 +325,7 @@ export const outils = {
   },
   async resize_window({ tabId, width, height }) {
     O.etat(tabId); const t = await chrome.tabs.get(tabId);
+    if (!chrome.windows) throw new Error(L("There is no window to resize on a phone.", "Il n'y a pas de fenêtre à redimensionner sur un téléphone."));
     await chrome.windows.update(t.windowId, { state: "normal" }); await chrome.windows.update(t.windowId, { width: Math.round(width), height: Math.round(height) });
     return `Window set to ${width}x${height}.`;
   },

@@ -32,6 +32,7 @@ Vibe <-> pont/serveur-mcp.js <-> pont/relais.js <-> extension/ <-> page web
 ```
 
 - `extension/` : `fond.js` (service worker), `outils.js` (outils), `onglets.js` (onglets), `autorisations.js` (autorisations), `page.js` (dans les pages), `panneau.*` (panneau latéral).
+- `firefox/` : les fichiers qui remplacent ou complètent `extension/` dans la version Firefox. `node construire.js` l'assemble dans `dist/firefox`.
 - `pont/` : le serveur MCP lancé par Vibe et le relais lancé par le navigateur.
 - `essais/` : les essais.
 
@@ -50,9 +51,11 @@ npm run essai:langue
 VIBE_EXE=/chemin/vibe npm run essai:outils
 VIBE_EXE=/chemin/vibe npm run essai:discussion
 VIBE_APP_SERVER=/chemin/vibe-app-server npm run essai:bureau
+FIREFOX=/chemin/firefox GECKODRIVER=/chemin/geckodriver npm run essai:firefox
+FIREFOX=/chemin/firefox GECKODRIVER=/chemin/geckodriver npm run essai:android
 ```
 
-Lance les quatre derniers l'un après l'autre : ils utilisent les mêmes ports.
+`essai:android` imite Firefox pour Android sur un ordinateur : il ne remplace pas un vrai téléphone. Lance les six derniers l'un après l'autre : ils utilisent les mêmes ports.
 
 GitHub Actions est réglé pour les lancer sous Linux et sous Windows à chaque pull request. [Plumber](https://github.com/getplumber/plumber) contrôle aussi les workflows, avec les réglages de `.plumber.yaml`. Pour le lancer sur ton ordinateur :
 

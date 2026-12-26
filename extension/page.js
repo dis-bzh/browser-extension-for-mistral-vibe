@@ -14,7 +14,7 @@
   const deRef = (r) => { const w = parRef.get(r), el = w && w.deref(); if (!el || !el.isConnected) throw new Error(L(`Reference ${r} no longer exists. Read the page again.`, `La référence ${r} n'existe plus. Relis la page.`)); return el; };
 
   // ---------- Description des éléments ----------
-  const ombre = (el) => { try { return chrome.dom.openOrClosedShadowRoot(el); } catch { return el.shadowRoot; } };
+  const ombre = (el) => { try { return chrome.dom.openOrClosedShadowRoot(el); } catch { return el.openOrClosedShadowRoot ?? el.shadowRoot; } };
   const enfants = (el) => { const s = ombre(el); if (s) return [...s.children]; if (el.localName === "slot") { const a = el.assignedElements(); if (a.length) return a; } return [...el.children]; };
   const propre = (s) => (s || "").replace(/\s+/g, " ").trim();
   const visible = (el) => { const r = el.getBoundingClientRect(); if (!r.width && !r.height && el.localName !== "slot") return getComputedStyle(el).display === "contents"; const c = getComputedStyle(el); return c.visibility !== "hidden" && c.display !== "none"; };
@@ -286,6 +286,7 @@
     actif: () => { const a = actif(); return a && /^i?frame$/.test(a.localName) ? { cadre: ref(a) } : {}; },
     examiner, placer, pretASaisir, remplir, deposer,
     temoin: (m) => temoin(m.on), pointer: (m) => pointer(m.x, m.y),
+    ...globalThis.__piloteGestes?.({ sous, actif, editable, ombre, tous }), // Firefox seulement : firefox/gestes.js
   };
   chrome.runtime.onMessage.addListener((m, _, repondre) => {
     if (!m || !Object.hasOwn(actions, m.action)) return;

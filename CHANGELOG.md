@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Firefox version, for computers and Android, built from the same code. On Android, or without Vibe Desktop, it talks to the Mistral API directly with your own key. Clicks and keys are simulated in Firefox. Not tried on a real phone yet.
+- The Brave and Chrome version behaves as before.
+
 ## 0.3.0 (2026-12-26)
 
 - The interface, the installer and the messages are now in English by default, and in French when the browser or system is in French. Tool descriptions and results sent to the model are in English.

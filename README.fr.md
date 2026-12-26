@@ -28,6 +28,17 @@ Il faut [Node.js](https://nodejs.org) (LTS) et Vibe Desktop, ouvert au moins une
 
 L'installateur ajoute une entrée `navigateur` au `config.toml` de Vibe et garde une copie de l'ancien. Sous Linux, lance `node installer.js` pour l'étape 1 ; il affiche le dossier à choisir.
 
+## Firefox, sur ordinateur ou Android (aperçu)
+
+Deux façons de s'en servir : avec **ta propre [clé API Mistral](https://console.mistral.ai)**, sans Vibe ni ordinateur (la seule possible sur Android), ou avec **Vibe Desktop** sur un ordinateur.
+
+- **Essayer sur ordinateur :** lance `node construire.js`, ouvre `about:debugging#/runtime/this-firefox`, clique sur **Charger un module complémentaire temporaire** et choisis `dist/firefox/manifest.json`. Firefox le retire à sa fermeture.
+- **Android et installation durable** demandent un fichier signé par Mozilla.
+
+Ajoute la clé dans le panneau, sous **Réglages**, ou appuie sur **Relier** au même endroit pour passer par Vibe Desktop (lance d'abord `installer.bat`). Un seul navigateur à la fois peut être relié à Vibe Desktop.
+
+Firefox ne laisse pas les extensions faire de vrais clics : ils sont simulés, et certains sites peuvent les ignorer. La console des pages n'est pas lisible. **Pas encore essayé sur un vrai téléphone.**
+
 ## Utiliser
 
 Dans Vibe Desktop, ouvre une session **Code** locale (pas cloud) et demande :

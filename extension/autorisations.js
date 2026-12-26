@@ -53,10 +53,26 @@ export function demander(d) {
 }
 // Sans panneau visible, la demande s'ouvre dans une petite fenêtre.
 async function montrer(x) {
-  if (await panneauVisible()) return;
+  if (x.montree || await panneauVisible() || x.montree || !demandes.has(x.id)) return;
+  x.montree = true;
+  if (!chrome.windows) return montrerOnglet(x);
   const w = await chrome.windows.create({ type: "popup", url: `demande.html?id=${x.id}`, width: 480, height: 380, focused: true }).catch(() => null);
   if (!w) return;
   if (demandes.has(x.id)) x.fenetre = w.id; else chrome.windows.remove(w.id).catch(() => {});
+}
+// Le panneau vient de se fermer : ses demandes en attente doivent rester visibles.
+export function remontrer() { for (const x of demandes.values()) montrer(x); }
+// Sur un téléphone il n'y a pas de fenêtres : la demande s'ouvre dans un onglet, puis on revient au précédent.
+let retour = null;
+async function montrerOnglet(x) {
+  const [a] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (a && ![...demandes.values()].some((d) => d.onglet === a.id)) retour = a.id;
+  const t = await chrome.tabs.create({ url: `demande.html?id=${x.id}`, active: true });
+  if (demandes.has(x.id)) x.onglet = t.id; else fermerOnglet(t.id);
+}
+async function fermerOnglet(id) {
+  if (retour !== null && ![...demandes.values()].some((d) => d.onglet)) await chrome.tabs.update(retour, { active: true }).catch(() => {});
+  await chrome.tabs.remove(id).catch(() => {});
 }
 export function repondre(id, reponse) {
   const x = demandes.get(id);
@@ -64,9 +80,10 @@ export function repondre(id, reponse) {
   demandes.delete(id);
   clearTimeout(x.minuteur);
   if (x.fenetre) chrome.windows.remove(x.fenetre).catch(() => {});
-  x.ok(reponse);
+  if (x.onglet) fermerOnglet(x.onglet).then(() => x.ok(reponse)); else x.ok(reponse);
   prevenir();
 }
 export function toutRefuser() { for (const id of [...demandes.keys()]) repondre(id, "non"); }
 export const enAttente = () => [...demandes.values()].map(({ id, genre, hote, texte, detail }) => ({ id, genre, hote, texte, detail }));
-chrome.windows.onRemoved.addListener((w) => { for (const x of [...demandes.values()]) if (x.fenetre === w) repondre(x.id, "non"); });
+chrome.tabs.onRemoved.addListener((t) => { for (const x of [...demandes.values()]) if (x.onglet === t) repondre(x.id, "non"); });
+chrome.windows?.onRemoved.addListener((w) => { for (const x of [...demandes.values()]) if (x.fenetre === w) repondre(x.id, "non"); });

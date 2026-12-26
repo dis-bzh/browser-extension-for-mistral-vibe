@@ -1,9 +1,16 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Vibe</title><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vibe</title><link rel="stylesheet" href="style.css">
 <body class="panneau">
 <header><span id="statut" role="status" data-fr="Connexion…">Connecting…</span><button id="nouveau" data-fr="Nouveau">New</button><button id="arret" class="stop" hidden data-fr="Arrêter">Stop</button><button id="reprise" class="fort" hidden data-fr="Reprendre">Resume</button></header>
 <div id="demandes" aria-live="assertive"></div>
 <main id="fil"></main>
 <details><summary id="tonglets" data-fr="Onglets confiés">Shared tabs</summary><div id="onglets"></div><div class="rang"><button id="partager" data-fr="Confier l'onglet affiché">Share the current tab</button></div></details>
 <details><summary id="tsites" data-fr="Sites autorisés">Allowed sites</summary><div id="sites"></div></details>
+<details id="reglages" hidden><summary data-fr="Réglages">Settings</summary>
+<p id="acces" hidden><span data-fr="L'extension n'a pas encore accès aux sites.">The extension has no access to websites yet.</span> <button id="donner" class="fort" data-fr="Donner l'accès">Give access</button></p>
+<form id="fcle"><input id="cle" type="password" autocomplete="off" aria-label="Mistral API key" data-fr-label="Clé API Mistral" placeholder="Mistral API key" data-fr-placeholder="Clé API Mistral"><button class="fort" data-fr="Enregistrer">Save</button></form>
+<div class="rang" id="rcle" hidden><span data-fr="Clé enregistrée">Key saved</span><button id="effacer" data-fr="Effacer">Remove</button></div>
+<div class="rang" id="rmodele" hidden><span data-fr="Modèle">Model</span><select id="modele" aria-label="Model" data-fr-label="Modèle"></select></div>
+<p class="vide" data-fr="Avec cette clé, l'extension parle directement à Mistral : les pages lues et les captures partent chez Mistral AI. La clé reste dans ce navigateur, sans chiffrement. Tu la crées sur console.mistral.ai.">With this key, the extension talks to Mistral directly: the pages it reads and the screenshots go to Mistral AI. The key stays in this browser, unencrypted. Create it on console.mistral.ai.</p>
+<div class="rang" id="rrelier" hidden><span data-fr="Vibe Desktop, sans clé">Vibe Desktop, without a key</span><button id="relier" data-fr="Relier">Connect</button></div></details>
 <form id="envoi"><textarea id="texte" aria-label="Message to Vibe" data-fr-label="Message à Vibe" placeholder="What should Vibe do in this tab?" data-fr-placeholder="Que doit faire Vibe dans cet onglet ?"></textarea><button class="fort" id="envoyer" data-fr="Envoyer">Send</button></form>
 <script type="module" src="panneau.js"></script></body></html>

@@ -1,6 +1,8 @@
 // Chef d'orchestre : relie le programme local, les outils et le panneau.
 import * as A from "./autorisations.js";
 import * as O from "./onglets.js";
+import * as P from "./protocole.js";
+import { direct, preparerBouton, panneauAffiche, finDiscussion } from "./plateforme.js";
 import { L } from "./langue.js";
 import { outils, resumer, page, calme } from "./outils.js";
 
@@ -10,7 +12,7 @@ let journal = [], chat = { session: null, occupe: false };
 const panneaux = new Set();
 
 // ---------- Panneau ----------
-const instantane = async () => ({ t: "etat", relais, clients, arrete: O.gel.arrete, chat, journal, demandes: A.enAttente(), sites: A.listeSites(), onglets: (await Promise.all([...O.etats.keys()].map((id) => chrome.tabs.get(id).catch(() => null)))).filter(Boolean).map((t) => ({ id: t.id, titre: t.title, url: t.url })) });
+const instantane = async () => ({ t: "etat", relais, direct: direct?.etat(), clients, arrete: O.gel.arrete, chat, journal, demandes: A.enAttente(), sites: A.listeSites(), onglets: (await Promise.all([...O.etats.keys()].map((id) => chrome.tabs.get(id).catch(() => null)))).filter(Boolean).map((t) => ({ id: t.id, titre: t.title, url: t.url })) });
 let prevu = false;
 function actualiser() {
   if (prevu) return; prevu = true;
@@ -24,14 +26,13 @@ function actualiser() {
 async function panneauVisible() {
   const l = [...panneaux].filter((p) => p.name === "panneau");
   if (!l.length) return false;
-  const c = await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] }).catch(() => []);
-  const f = await chrome.windows.getLastFocused().catch(() => null);
-  return !c.length || !f || c.some((x) => x.windowId === f.id);
+  return panneauAffiche(l);
 }
 A.brancher(actualiser, panneauVisible);
-O.brancher(actualiser, arreter);
+O.brancher(actualiser);
+P.brancher(arreter);
 function noter(genre, texte, etat) { const l = { id: crypto.randomUUID(), genre, texte, etat }; journal.push(l); if (journal.length > 200) journal.shift(); chrome.storage.session.set({ journal, chat }); actualiser(); return l; }
-const pret = Promise.all([A.pret, O.pret, chrome.storage.session.get(["journal", "chat", "arrete"]).then((s) => { journal = s.journal || []; chat = { session: s.chat?.session ?? null, occupe: false }; O.gel.arrete = !!s.arrete; })]);
+const pret = Promise.all([A.pret, O.pret, chrome.storage.session.get(["journal", "chat", "arrete"]).then((s) => { journal = s.journal || []; if (direct && s.chat?.occupe) journal.push({ id: crypto.randomUUID(), genre: "erreur", texte: L("The browser paused the extension before the end. Write “continue” to resume.", "Le navigateur a mis l'extension en pause avant la fin. Écris « continue » pour reprendre.") }); chat = { session: s.chat?.session ?? null, occupe: false }; O.gel.arrete = !!s.arrete; }), direct?.pret]);
 
 // ---------- Arrêt ----------
 let couper; let coupure = new Promise((_, ko) => { couper = ko; }); coupure.catch(() => {});
@@ -40,8 +41,8 @@ function arreter() {
   O.gel.arrete = true; chrome.storage.session.set({ arrete: true });
   couper(new Error(L("The user stopped Vibe. Do not call any more tools; wait for their instructions.", "L'utilisateur a arrêté Vibe. N'appelle plus d'outil et attends ses consignes.")));
   A.toutRefuser();
-  if (chat.occupe) envoyer({ t: "chatStop" });
-  for (const id of O.etats.keys()) { page(id, 0, { action: "temoin", on: false }).catch(() => {}); O.detacher(id); }
+  if (chat.occupe) { direct?.arreter(); envoyer({ t: "chatStop" }); }
+  for (const id of O.etats.keys()) { page(id, 0, { action: "temoin", on: false }).catch(() => {}); P.detacher(id); }
   noter("info", L("Vibe is stopped.", "Vibe est arrêté."));
 }
 function reprendre() {
@@ -56,7 +57,7 @@ const minuteurs = new Map();
 function repos(id) {
   const m = minuteurs.get(id) || {}; clearTimeout(m.temoin); clearTimeout(m.debogueur);
   m.temoin = setTimeout(() => page(id, 0, { action: "temoin", on: false }).catch(() => {}), 12000);
-  m.debogueur = setTimeout(() => O.detacher(id), 120000);
+  m.debogueur = setTimeout(() => P.detacher(id), 120000);
   minuteurs.set(id, m);
 }
 async function executer(nom, args) {
@@ -91,6 +92,8 @@ async function executer(nom, args) {
 function envoyer(m) { try { port?.postMessage(m); } catch (e) { console.warn(e); } }
 function connecter() {
   if (port) return;
+  // Sous Firefox, la liaison avec Vibe Desktop est facultative ; sur Android, elle n'existe pas.
+  if (!chrome.runtime.connectNative) { relais = { ok: false, vibe: false, absent: true, message: "" }; return; }
   const p = port = chrome.runtime.connectNative(RELAIS);
   p.onMessage.addListener(recevoir);
   p.onDisconnect.addListener(() => {
@@ -126,33 +129,44 @@ const commandes = {
   arreter, reprendre,
   regler: ({ hote, niveau }) => A.regler(hote, niveau || null),
   async partager() {
-    const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true, windowType: "normal" });
+    const [t] = await chrome.tabs.query(chrome.windows ? { active: true, lastFocusedWindow: true, windowType: "normal" } : { active: true, currentWindow: true });
     if (t && O.hoteDe(t.url)) { if (!O.etats.has(t.id)) { await O.ajouter(t.id); O.etat(t.id).partage = true; } return t; }
     return null;
   },
   retirer: ({ id }) => O.retirer(id),
-  nouveau() { journal = []; chat = { session: null, occupe: false }; envoyer({ t: "chatStop" }); chrome.storage.session.set({ journal, chat }); actualiser(); },
+  nouveau() { journal = []; chat = { session: null, occupe: false }; direct?.oublier(); envoyer({ t: "chatStop" }); chrome.storage.session.set({ journal, chat }); actualiser(); },
+  async cle({ cle }) { try { await direct?.enregistrerCle(cle); noter("info", cle ? L("Mistral key saved.", "Clé Mistral enregistrée.") : L("Mistral key removed.", "Clé Mistral effacée.")); } catch (e) { noter("erreur", e.message); } },
+  async modele({ modele }) { await direct?.choisirModele(modele); actualiser(); },
+  relier() { connecter(); actualiser(); },
   async discuter({ texte }) {
-    if (chat.occupe || !relais.vibe) return;
+    const seul = !!direct?.etat().cle;
+    if (chat.occupe || !(relais.vibe || seul)) return;
     reprendre();
     chat.occupe = true;
     const t = await commandes.partager(), suite = !!chat.session;
     chat.session ||= crypto.randomUUID();
     noter("moi", texte);
     // Le titre de l'onglet vient du site : on ne le glisse pas dans la consigne.
-    const contexte = `[The user is writing from the browser panel. Use the navigateur_* tools to act in their tabs.${t ? ` The tab they are looking at has tabId ${t.id}.` : " No website is open in front of them."} Answer briefly, in their language.]\n\n`;
-    envoyer({ t: "chat", texte: contexte + texte, session: chat.session, suite });
+    const contexte = `[The user is writing from the browser panel. Use the ${seul ? "" : "navigateur_* "}tools to act in their tabs.${t ? ` The tab they are looking at has tabId ${t.id}.` : " No website is open in front of them."} Answer briefly, in their language.]\n\n`;
+    if (!seul) return envoyer({ t: "chat", texte: contexte + texte, session: chat.session, suite });
+    chrome.storage.session.set({ chat });
+    const ici = chat;
+    const erreur = await direct.discuter(contexte + texte, { executer, dire: (t) => noter("vibe", t) }).then(() => null, (e) => e.message);
+    if (chat !== ici) return; // « Nouveau » a été pressé entre-temps
+    chat.occupe = false;
+    if (erreur && !O.gel.arrete) noter("erreur", erreur);
+    chrome.storage.session.set({ journal, chat }); actualiser();
+    if (!O.gel.arrete && !await panneauVisible()) finDiscussion(erreur || journal.findLast((l) => l.genre === "vibe")?.texte || "");
   },
 };
 chrome.runtime.onConnect.addListener((p) => {
   // Seules les pages de l'extension peuvent commander, jamais un site.
   if (!p.sender?.url?.startsWith(chrome.runtime.getURL(""))) return p.disconnect();
   panneaux.add(p); connecter();
-  p.onDisconnect.addListener(() => panneaux.delete(p));
-  p.onMessage.addListener(async (m) => { await pret; if (Object.hasOwn(commandes, m.c)) commandes[m.c](m); });
+  p.onDisconnect.addListener(() => { panneaux.delete(p); if (direct) A.remontrer(); });
+  p.onMessage.addListener(async (m) => { await pret; if (m.c === "visible") { p.cache = !m.oui; if (direct && p.cache) A.remontrer(); } else if (Object.hasOwn(commandes, m.c)) commandes[m.c](m); });
   pret.then(instantane).then((e) => p.postMessage(e));
 });
 chrome.runtime.onMessage.addListener((m, s) => { if (m?.arret && s.tab && O.etats.has(s.tab.id)) arreter(); });
 
-if (chrome.sidePanel) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
-else chrome.action.onClicked.addListener(() => chrome.windows.create({ type: "popup", url: "panneau.html", width: 420, height: 720 }));
+preparerBouton();

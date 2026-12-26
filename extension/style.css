@@ -9,7 +9,7 @@ button.fort{background:var(--vert);border-color:var(--vert);color:light-dark(#ff
 .demande p{margin:0 0 6px;font-weight:600;overflow-wrap:anywhere}.demande .site{color:var(--doux);font-weight:400;font-size:13px}
 .demande pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;background:var(--fond);border-radius:8px;padding:8px;font-size:12px;margin:0 0 8px}
 .choix{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-body.panneau{height:100vh;display:flex;flex-direction:column}
+body.panneau{height:100vh;height:100dvh;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--trait)}
 #statut{flex:1;font-size:13px;color:var(--doux);min-width:0}#statut::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--alerte);margin-right:7px}#statut.ok::before{background:var(--vert)}
 main{flex:1;overflow:auto;padding:12px}
@@ -24,3 +24,6 @@ details button,select{font-size:12px;padding:3px 8px}select{border-radius:8px;bo
 form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--trait)}
 textarea{flex:1;min-width:0;resize:none;font:inherit;color:inherit;background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:8px 10px;height:62px}
 #demandes{padding:12px 12px 0;max-height:60vh;overflow:auto}#demandes:empty{display:none}
+input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:8px 10px}
+details form{padding:8px 0;border:0}#reglages p{margin:8px 0}
+@media(pointer:coarse){button,select,details button{min-height:44px;font-size:15px}summary{padding:8px 0}input,textarea{font-size:16px}}
