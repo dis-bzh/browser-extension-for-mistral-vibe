@@ -10,7 +10,7 @@
 
 - 🖥️ **Works from Vibe Desktop.** No command line needed.
 - 🔑 **Your browser, your sessions.** Vibe works on the sites where you are already signed in, without your passwords.
-- ✋ **You stay in control.** Each new site needs your permission, sensitive actions ask for confirmation, and a Stop button is always there.
+- ✋ **You stay in control.** Each new site needs your permission, sensitive actions ask for confirmation, and one click on Stop halts Vibe.
 - 👁️ **Only the tabs you share.** Vibe sees the green "Vibe" tab group, nothing else.
 - 🔌 **Local MCP server.** The link between Vibe and the browser runs on your computer: no third-party server, no extra account, no analytics.
 - 🌍 **Any website.** Nothing is tuned for a particular site.

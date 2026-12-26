@@ -10,7 +10,7 @@
 
 - 🖥️ **Marche depuis Vibe Desktop.** Pas besoin de ligne de commande.
 - 🔑 **Ton navigateur, tes sessions.** Vibe agit sur les sites où tu es déjà connecté, sans tes mots de passe.
-- ✋ **Tu gardes la main.** Chaque nouveau site demande ton accord, les actions sensibles demandent une confirmation, et un bouton Arrêter reste toujours là.
+- ✋ **Tu gardes la main.** Chaque nouveau site demande ton accord, les actions sensibles demandent une confirmation, et un clic sur Arrêter stoppe Vibe.
 - 👁️ **Seulement les onglets confiés.** Vibe voit le groupe d'onglets vert « Vibe », rien d'autre.
 - 🔌 **Serveur MCP local.** La liaison entre Vibe et le navigateur tourne sur ton ordinateur : ni serveur tiers, ni compte en plus, ni mesure d'usage.
 - 🌍 **Tous les sites.** Rien n'est réglé pour un site en particulier.
