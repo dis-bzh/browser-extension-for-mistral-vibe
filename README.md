@@ -45,6 +45,10 @@ If the Vibe command line is installed, you can also ask from a terminal or from 
 
 Read [Security](SECURITY.md) before you start.
 
+## Firefox (experimental)
+
+A version for Firefox, on a computer and Android, is in the [`firefox` branch](https://github.com/dis-bzh/browser-extension-for-mistral-vibe/tree/firefox). It is **experimental**: not tried yet on a real phone or on Windows.
+
 ## Help and contribute
 
 [Report a bug](https://github.com/dis-bzh/browser-extension-for-mistral-vibe/issues/new/choose) · [Ask or suggest](https://github.com/dis-bzh/browser-extension-for-mistral-vibe/discussions) · [Contribute](CONTRIBUTING.md) · [Report a security flaw](SECURITY.md) · [Changelog](CHANGELOG.md)
