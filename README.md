@@ -28,7 +28,7 @@ You need [Node.js](https://nodejs.org) (LTS) and Vibe Desktop, opened at least o
 
 The installer adds a `navigateur` entry to Vibe's `config.toml` and keeps a backup. On Linux, run `node installer.js` for step 1; it shows the folder to choose.
 
-## Firefox, on a computer or Android (preview)
+## Firefox, on a computer or Android (experimental)
 
 Two ways to use it: with **your own [Mistral API key](https://console.mistral.ai)**, without Vibe or a computer (the only way on Android), or with **Vibe Desktop** on a computer.
 
@@ -37,7 +37,7 @@ Two ways to use it: with **your own [Mistral API key](https://console.mistral.ai
 
 Add the key in the panel, under **Settings**, or press **Connect** there to use Vibe Desktop (run `installer.bat` first). Only one browser at a time can be connected to Vibe Desktop.
 
-Firefox does not let extensions make real clicks: they are simulated, and some websites may ignore them. The page console cannot be read. **Not tried on a real phone yet.**
+Firefox does not let extensions make real clicks: they are simulated, and some websites may ignore them. The page console cannot be read. **Not tried on a real phone or on Windows yet.**
 
 ## Use
 
